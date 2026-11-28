@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vm-auswertung-v1';
+const CACHE_NAME = 'vm-auswertung-v1.01';
 const ASSETS = [
   '/index.html',
   '/style.css',

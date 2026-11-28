@@ -4,125 +4,242 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#16213e">
+  <meta name="description" content="VM-Auswertung – Erfassung und Auswertung von Vereinsmeisterschaften im Schießsport">
   <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
   <title>🎯 VM-Auswertung</title>
 </head>
-<body>
+<body class="pc-mode">
+
+  <!-- ================= BOOT-OVERLAY ================= -->
+  <div id="boot" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-icon">🎯</div>
+      <h1>VM-Auswertung</h1>
+      <p id="boot-text">Starte…</p>
+    </div>
+  </div>
+
+  <!-- ================= WARN-BANNER (fehlende Quellen) ================= -->
+  <div id="warn-banner" class="warn-banner hidden">
+    <span id="warn-text"></span>
+    <button id="btn-warn-details" class="mini-btn">Details</button>
+  </div>
+
+  <!-- ================= HEADER ================= -->
   <header>
     <div class="header-left">
-      <h1>🎯 VM-Auswertung</h1>
+      <span class="logo">🎯</span>
+      <h1>VM-Auswertung</h1>
       <span id="modus-label" class="badge">PC</span>
     </div>
     <div class="header-right">
-      <button id="btn-pc" class="mode-btn active" title="PC-Modus">🖥 PC</button>
-      <button id="btn-touch" class="mode-btn" title="Touch-Modus">📱 Touch</button>
-      <button id="btn-einstellungen" class="icon-btn" title="Einstellungen">⚙️</button>
-      <button id="btn-auswertung" class="icon-btn" title="Auswertung">📊</button>
+      <button id="btn-pc" class="mode-btn active" title="PC-Modus (kompakt)">🖥 PC</button>
+      <button id="btn-touch" class="mode-btn" title="Touch-Modus (große Buttons)">📱 Touch</button>
+      <button id="btn-sound" class="icon-btn" title="Ton an/aus">🔊</button>
+      <button id="btn-ergebnisse" class="icon-btn" title="Alle Ergebnisse">📋</button>
+      <button id="btn-schuetzen" class="icon-btn" title="Schützen verwalten">👥</button>
+      <button id="btn-auswertung" class="icon-btn" title="Auswertung / Ranglisten">📊</button>
       <button id="btn-export" class="icon-btn" title="Export">📤</button>
+      <button id="btn-einstellungen" class="icon-btn" title="Einstellungen">⚙️</button>
     </div>
   </header>
 
+  <!-- ================= CHIPS ================= -->
+  <div class="chips-bar">
+    <span class="chip">👥 <b id="chip-schuetzen">0</b> Schützen</span>
+    <span class="chip">🎯 <b id="chip-ergebnisse">0</b> Ergebnisse</span>
+    <span class="chip">📋 <b id="chip-disziplinen">0</b> aktive Disziplinen</span>
+  </div>
+
+  <!-- ================= HAUPT-LAYOUT ================= -->
   <main class="layout">
+
     <!-- LINKE SPALTE: SCHNELLWAHL -->
     <aside id="panel-schnellwahl" class="panel-left">
-      <h3>⚡ Schnellwahl</h3>
-      
       <div class="schnellwahl-gruppe">
-        <h4>⭐ Favoriten</h4>
-        <div id="favoriten-liste" class="schnellwahl-grid">
-          <p class="hint">Noch keine Favoriten. In ⚙️ Einstellungen hinzufügen.</p>
-        </div>
+        <h3>⭐ Favoriten</h3>
+        <div id="favoriten-liste" class="schnellwahl-grid"></div>
       </div>
 
       <div class="schnellwahl-gruppe">
-        <h4>🔢 Alle aktiven Disziplinen</h4>
-        <input type="text" id="disz-filter" placeholder="🔍 Disziplin suchen (Nr oder Name)...">
+        <h3>🔍 Disziplinen</h3>
+        <input type="text" id="disz-filter" placeholder="Nr oder Name suchen…" autocomplete="off">
         <div id="disz-liste" class="schnellwahl-liste"></div>
       </div>
 
       <div class="schnellwahl-gruppe">
-        <h4>🕐 Letzte Erfassungen</h4>
+        <h3>🕐 Letzte Einträge</h3>
         <ul id="letzte-liste" class="letzte-liste"></ul>
       </div>
     </aside>
 
     <!-- RECHTE SPALTE: EINGABE + AKTIONEN -->
     <section class="panel-right">
+
+      <!-- Bearbeiten-Hinweis -->
+      <div id="edit-hinweis" class="edit-hinweis hidden"></div>
+
+      <!-- EINGABE-BEREICH -->
       <div class="eingabe-bereich">
+
         <!-- NAME -->
         <div class="feld-gruppe">
           <label for="schuetze-input">👤 Schütze <span class="pflicht">*</span></label>
           <div class="input-with-icon">
-            <input type="text" id="schuetze-input" list="schuetzen-datalist" 
-                   placeholder="Name eingeben oder wählen..." autocomplete="off" required>
+            <input type="text" id="schuetze-input" list="schuetzen-datalist"
+                   placeholder="Name eingeben oder wählen…" autocomplete="off" required>
             <datalist id="schuetzen-datalist"></datalist>
             <button type="button" id="btn-schuetze-clear" class="clear-btn" title="Leeren">✕</button>
           </div>
           <div id="schuetze-status" class="status"></div>
         </div>
 
+        <!-- DISZIPLIN (versteckt, wird via Schnellwahl gesetzt) -->
+        <input type="hidden" id="disziplin-id">
+        <div id="disziplin-anzeige" class="disziplin-badge incomplete">
+          <span class="label">Disziplin:</span>
+          <span id="disziplin-text" class="value">– bitte wählen –</span>
+        </div>
+
         <!-- ERGEBNIS -->
         <div class="feld-gruppe">
           <label for="ergebnis-input">🎯 Ergebnis <span class="pflicht">*</span></label>
           <div class="input-row">
-            <input type="number" id="ergebnis-input" step="0.01" min="0" 
-                   placeholder="z.B. 542" required>
+            <input type="number" id="ergebnis-input" step="0.01" min="0"
+                   placeholder="z.B. 542" required inputmode="decimal">
             <select id="einheit-select" disabled>
               <option value="ringe">Ringe</option>
               <option value="treffer">Treffer</option>
               <option value="punkte">Punkte</option>
+              <option value="zeit">Sekunden</option>
             </select>
           </div>
-          <input type="text" id="info-input" placeholder="Info (optional, z.B. '5 Treffer / 3.2s')">
         </div>
 
-        <!-- DISZIPLIN (versteckt, aber Pflicht – wird via Schnellwahl gesetzt) -->
-        <input type="hidden" id="disziplin-id" required>
-        <div id="disziplin-anzeige" class="disziplin-badge">
-          <span class="label">Disziplin:</span>
-          <span id="disziplin-text" class="value">– bitte wählen –</span>
+        <!-- SPEED-HELFER (nur bei Speed-Disziplinen sichtbar) -->
+        <div id="speed-helfer" class="speed-helfer hidden">
+          <div class="speed-row">
+            <div class="feld-gruppe speed-feld">
+              <label for="treffer-input">Treffer</label>
+              <input type="number" id="treffer-input" min="0" step="1" placeholder="z.B. 15" inputmode="numeric">
+            </div>
+            <div class="feld-gruppe speed-feld">
+              <label for="zeit-input">Zeit (s)</label>
+              <input type="number" id="zeit-input" min="0" step="0.01" placeholder="z.B. 9,84" inputmode="decimal">
+            </div>
+          </div>
+          <div id="speed-preview" class="speed-preview">Treffer und Zeit eingeben – Wert wird berechnet</div>
         </div>
+
+        <!-- INFO -->
+        <div class="feld-gruppe">
+          <label for="info-input">ℹ️ Info <small>(optional)</small></label>
+          <input type="text" id="info-input" placeholder="z.B. 5 Treffer / 3.2s, Streicher gewertet">
+        </div>
+
+        <!-- PFLICHT-HINWEIS -->
+        <div id="pflicht-hinweis" class="pflicht-hinweis">Pflicht: Disziplin + Name + Ergebnis</div>
       </div>
 
       <!-- AKTIONS-BUTTONS -->
       <div class="aktions-bereich">
         <button id="btn-speichern" class="btn-primary btn-big" disabled>
-          💾 Speichern
+          💾 Speichern <kbd>Enter</kbd>
         </button>
         <div class="btn-row">
-          <button id="btn-reset" class="btn-secondary">↩ Reset</button>
-          <button id="btn-letzter-loeschen" class="btn-secondary">🗑 Letzter</button>
-          <button id="btn-musterdaten" class="btn-secondary">📥 Musterdaten</button>
+          <button id="btn-reset" class="btn-secondary" title="Formular zurücksetzen">↩ Reset</button>
+          <button id="btn-neuer-schuetze" class="btn-secondary" title="Neuen Schützen beginnen">👤 Neu</button>
+          <button id="btn-letzter-loeschen" class="btn-secondary btn-danger-outline" title="Letzten Eintrag löschen">🗑 Letzter</button>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- MODAL: EINSTELLUNGEN -->
+  <!-- ================= TOAST-CONTAINER ================= -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ================= MODAL: EINSTELLUNGEN ================= -->
   <div id="modal-einstellungen" class="modal hidden">
-    <div class="modal-content">
+    <div class="modal-content modal-big">
       <div class="modal-header">
         <h2>⚙️ Einstellungen</h2>
         <button class="modal-close" data-close>✕</button>
       </div>
       <div class="modal-body">
-        <h3>🧱 Blöcke aktivieren</h3>
-        <p class="hint">Nur aktivierte Blöcke erscheinen in der Schnellwahl</p>
-        <div id="block-liste" class="block-grid"></div>
+        <!-- Tabs -->
+        <div class="tabs">
+          <button class="tab active" data-tab="tab-bloecke">🧱 Blöcke</button>
+          <button class="tab" data-tab="tab-favoriten">⭐ Favoriten & Tasten</button>
+          <button class="tab" data-tab="tab-wertung">⚖️ Wertung</button>
+          <button class="tab" data-tab="tab-daten">💾 Daten</button>
+          <button class="tab" data-tab="tab-diagnose">🔧 Diagnose</button>
+        </div>
 
-        <h3>⭐ Favoriten</h3>
-        <p class="hint">Markiere Disziplinen als Favoriten für schnellen Zugriff</p>
-        <input type="text" id="fav-filter" placeholder="🔍 Disziplin suchen...">
-        <div id="fav-disz-liste" class="fav-liste"></div>
+        <!-- TAB: BLÖCKE -->
+        <div id="tab-bloecke" class="tab-panel active">
+          <p class="hint">Nur aktivierte Blöcke erscheinen in der Schnellwahl.</p>
+          <div class="block-toolbar">
+            <button id="btn-alle-bloecke-an" class="mini-btn">Alle an</button>
+            <button id="btn-alle-bloecke-aus" class="mini-btn">Alle aus</button>
+          </div>
+          <div id="block-liste"></div>
+        </div>
 
-        <h3>⌨️ Schnellwahltasten belegen</h3>
-        <div id="tasten-belegung" class="tasten-grid"></div>
+        <!-- TAB: FAVORITEN & TASTEN -->
+        <div id="tab-favoriten" class="tab-panel">
+          <h3>⭐ Favoriten-Reihenfolge</h3>
+          <p class="hint">Reihenfolge per ▲▼ ändern. ✕ entfernt den Favoriten (und die Tastenbelegung).</p>
+          <div id="fav-reihenfolge" class="fav-reihenfolge"></div>
+
+          <h3>Favoriten auswählen</h3>
+          <input type="text" id="fav-filter" placeholder="🔍 Disziplin suchen…" autocomplete="off">
+          <div id="fav-disz-liste" class="fav-liste"></div>
+
+          <h3>⌨️ Tasten belegen</h3>
+          <p class="hint">F1–F12, 1–9, A–Z. Funktioniert nur wenn kein Eingabefeld fokussiert ist.</p>
+          <div id="tasten-belegung" class="tasten-grid"></div>
+        </div>
+
+        <!-- TAB: WERTUNG -->
+        <div id="tab-wertung" class="tab-panel">
+          <h3>Wertungsrichtung pro Disziplin überschreiben</h3>
+          <p class="hint">Standard: Ringe/Treffer → höchste Zahl gewinnt · Steel Challenge → niedrigste Zeit gewinnt. Hier individuell änderbar.</p>
+          <input type="text" id="wertung-filter" placeholder="🔍 Disziplin suchen…" autocomplete="off">
+          <div id="wertung-liste" class="wertung-liste"></div>
+        </div>
+
+        <!-- TAB: DATEN -->
+        <div id="tab-daten" class="tab-panel">
+          <h3>Vereinsname</h3>
+          <input type="text" id="verein-name" placeholder="z.B. SV Musterstadt VM 2026" style="width:100%;padding:.7rem;border:2px solid #ddd;border-radius:8px;font-size:1rem;">
+
+          <h3>Beispieldaten</h3>
+          <p class="hint">20 Schützen + 47 Ergebnisse über 9 Disziplinen. Ideal zum Testen.</p>
+          <label class="block-item"><input type="checkbox" id="muster-ersetzen"> Vorhandene Ergebnisse ersetzen</label>
+          <button id="btn-musterdaten" class="btn-secondary" style="margin-top:.5rem">📥 Musterdaten laden</button>
+
+          <h3>Daten zurücksetzen</h3>
+          <button id="btn-reset-ergebnisse" class="btn-secondary btn-danger-outline">🗑 Alle Ergebnisse löschen</button>
+          <button id="btn-reset-alles" class="btn-secondary btn-danger-outline" style="margin-top:.5rem">⚠️ Alles löschen (Schützen + Ergebnisse + Einstellungen)</button>
+
+          <h3>Backup importieren</h3>
+          <p class="hint">JSON-Datei aus einem früheren Export wählen. Ersetzt alle aktuellen Daten.</p>
+          <input type="file" id="import-json-file" accept=".json" class="hidden">
+          <button id="btn-import-json" class="btn-secondary">📂 JSON-Backup importieren</button>
+        </div>
+
+        <!-- TAB: DIAGNOSE -->
+        <div id="tab-diagnose" class="tab-panel">
+          <pre id="diagnose-box" class="diagnose-box"></pre>
+          <button id="btn-diagnose-refresh" class="mini-btn" style="margin-top:.5rem">🔄 Aktualisieren</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: AUSWERTUNG -->
+  <!-- ================= MODAL: AUSWERTUNG ================= -->
   <div id="modal-auswertung" class="modal hidden">
     <div class="modal-content modal-big">
       <div class="modal-header">
@@ -130,15 +247,22 @@
         <button class="modal-close" data-close>✕</button>
       </div>
       <div class="modal-body">
-        <select id="auswertung-select">
-          <option value="">— Alle Disziplinen —</option>
-        </select>
+        <div class="auswertung-toolbar">
+          <select id="auswertung-scope">
+            <option value="alle">Alle Disziplinen</option>
+            <option value="aktiv">Aktive Blöcke</option>
+            <option value="favoriten">Favoriten</option>
+          </select>
+          <select id="auswertung-select">
+            <option value="">— einzelne Disziplin wählen —</option>
+          </select>
+        </div>
         <div id="auswertung-content"></div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: EXPORT -->
+  <!-- ================= MODAL: EXPORT ================= -->
   <div id="modal-export" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -146,16 +270,150 @@
         <button class="modal-close" data-close>✕</button>
       </div>
       <div class="modal-body">
-        <button class="btn-export" data-format="json">💾 JSON (Backup)</button>
-        <button class="btn-export" data-format="csv">📊 Excel (CSV)</button>
-        <button class="btn-export" data-format="html">🌐 HTML</button>
-        <button class="btn-export" data-format="pdf">🖨️ PDF (Drucken)</button>
+        <div class="export-scope">
+          <label>Umfang:</label>
+          <select id="export-scope">
+            <option value="alle">Alle Disziplinen</option>
+            <option value="aktiv">Aktive Blöcke</option>
+            <option value="favoriten">Favoriten</option>
+            <option value="disziplin">Einzelne Disziplin</option>
+          </select>
+          <select id="export-disziplin" class="hidden"></select>
+        </div>
+        <div id="export-formate" class="export-formate"></div>
       </div>
     </div>
   </div>
 
+  <!-- ================= MODAL: ALLE ERGEBNISSE ================= -->
+  <div id="modal-ergebnisse" class="modal hidden">
+    <div class="modal-content modal-big">
+      <div class="modal-header">
+        <h2>📋 Alle Ergebnisse</h2>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="erg-toolbar">
+          <input type="text" id="erg-search" placeholder="🔍 Suchen (Name, Nr, Info)…" autocomplete="off">
+          <select id="erg-filter-disziplin"><option value="">Alle Disziplinen</option></select>
+          <select id="erg-sort">
+            <option value="datum-neu">Neueste zuerst</option>
+            <option value="datum-alt">Älteste zuerst</option>
+            <option value="name">Nach Name</option>
+            <option value="disziplin">Nach Disziplin</option>
+            <option value="wert-ab">Wert absteigend</option>
+            <option value="wert-auf">Wert aufsteigend</option>
+          </select>
+          <span id="erg-count" class="hint"></span>
+          <button id="btn-erg-bulk-delete" class="mini-btn mini-danger">🗑 Markierte löschen</button>
+        </div>
+        <div class="erg-table-wrap">
+          <table class="erg-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="erg-alle" title="Alle markieren"></th>
+                <th>Schütze</th>
+                <th>Disziplin</th>
+                <th>Ergebnis</th>
+                <th>Info</th>
+                <th>Datum</th>
+                <th>Aktion</th>
+              </tr>
+            </thead>
+            <tbody id="erg-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SCHÜTZEN ================= -->
+  <div id="modal-schuetzen" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>👥 Schützen verwalten</h2>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="schuetzen-toolbar">
+          <input type="text" id="schuetzen-search" placeholder="🔍 Suchen…" autocomplete="off">
+          <button id="btn-schuetze-neu" class="mini-btn">➕ Neuer Schütze</button>
+        </div>
+        <div class="csv-import">
+          <p class="hint">CSV-Import: Eine Spalte mit Namen (Semikolon-getrennt). Erste Zeile „Name“ wird übersprungen.</p>
+          <input type="file" id="csv-import" accept=".csv,.txt">
+          <button id="btn-csv-import" class="mini-btn">📥 CSV importieren</button>
+        </div>
+        <ul id="schuetzen-liste-admin" class="schuetzen-admin-liste"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: DUPLIKAT ================= -->
+  <div id="modal-duplikat" class="modal hidden">
+    <div class="modal-content modal-small">
+      <div class="modal-header">
+        <h2>⚠️ Doppelstart erkannt</h2>
+      </div>
+      <div class="modal-body">
+        <p id="duplikat-text"></p>
+        <div class="duplikat-buttons">
+          <button id="btn-dup-ueberschreiben" class="btn-secondary">✏️ Überschreiben</button>
+          <button id="btn-dup-versuch" class="btn-primary">➕ Zusätzlicher Versuch</button>
+          <button id="btn-dup-abbrechen" class="btn-secondary">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SKRIPTE (Reihenfolge wichtig!) ================= -->
+  <!-- 1. Wrapper + Helper (definiert SB, getAlleDisziplinen, getBloecke etc.) -->
   <script src="disziplinen.js"></script>
+  <!-- 2. Datenbank-Schicht -->
   <script src="db.js"></script>
+  <!-- 3. Musterdaten -->
+  <script src="musterdaten.js"></script>
+  <!-- 4. Export + Wertung -->
+  <script src="export.js"></script>
+  <!-- 5. App-Logik (lädt die 4 Originaldateien selbst per fetch + Reparatur) -->
   <script src="app.js"></script>
+  <!-- 6. Service Worker Registrierung -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+    <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        // Neue Version gefunden → Hinweis anbieten
+        reg.addEventListener('updatefound', () => {
+          const neu = reg.installing;
+          neu?.addEventListener('statechange', () => {
+            if (neu.state === 'installed' && navigator.serviceWorker.controller) {
+              const box = document.getElementById('toast-container');
+              if (!box) return;
+              const el = document.createElement('div');
+              el.className = 'toast toast-info show';
+              el.innerHTML = '<span>Neue Version verfügbar.</span>';
+              const b = document.createElement('button');
+              b.className = 'toast-undo';
+              b.textContent = '↻ Neu laden';
+              b.onclick = () => { neu.postMessage({ typ: 'skipWaiting' }); };
+              el.appendChild(b);
+              box.appendChild(el);
+            }
+          });
+        });
+      }).catch(() => {});
+
+      let neuGeladen = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (neuGeladen) return;
+        neuGeladen = true;
+        location.reload();
+      });
+    }
+  </script>
 </body>
 </html>

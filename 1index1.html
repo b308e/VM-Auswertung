@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#16213e">
+<meta name="description" content="VM-Auswertung – Ergebnisse von Vereinsmeisterschaften im Schießsport erfassen und pro Disziplin auswerten. Offline-fähige PWA.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VM-Auswertung">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+<title>🎯 VM-Auswertung</title>
+</head>
+<body class="pc-mode">
+
+<!-- ============ BOOT-OVERLAY ============ -->
+<div id="boot" class="boot">
+  <div class="boot-inner">
+    <div class="boot-marke">🎯</div>
+    <h1>VM-Auswertung</h1>
+    <p id="boot-text">Starte…</p>
+    <div class="boot-bar"><span></span></div>
+  </div>
+</div>
+
+<!-- ============ KOPFZEILE ============ -->
+<header class="kopf">
+  <div class="kopf-links">
+    <span class="marke">🎯</span>
+    <h1>VM-Auswertung</h1>
+    <span id="modus-label" class="modus-badge">PC</span>
+    <div class="chips">
+      <span class="chip" title="Aktive Disziplinen">🎯 <b id="chip-disziplinen">0</b></span>
+      <span class="chip" title="Schützen">👥 <b id="chip-schuetzen">0</b></span>
+      <span class="chip" title="Ergebnisse">🧾 <b id="chip-ergebnisse">0</b></span>
+    </div>
+  </div>
+  <div class="kopf-rechts">
+    <div class="modus-gruppe" role="group" aria-label="Ansicht wählen">
+      <button id="btn-pc" class="mode-btn active" title="PC-Ansicht: kompakt, Tastatur-optimiert">🖥 PC</button>
+      <button id="btn-touch" class="mode-btn" title="Touch-Ansicht: große Flächen für Tablet">📱 Touch</button>
+    </div>
+    <button id="btn-sound" class="icon-btn" title="Ton an/aus">🔊</button>
+    <button id="btn-auswertung" class="icon-btn" title="Auswertung / Ranglisten">📊<span class="btn-text"> Auswertung</span></button>
+    <button id="btn-ergebnisse" class="icon-btn" title="Alle Ergebnisse bearbeiten">🧾<span class="btn-text"> Ergebnisse</span></button>
+    <button id="btn-schuetzen" class="icon-btn" title="Schützen verwalten / CSV-Import">👥<span class="btn-text"> Schützen</span></button>
+    <button id="btn-export" class="icon-btn" title="Export: HTML, PDF, Excel, JSON">📤<span class="btn-text"> Export</span></button>
+    <button id="btn-einstellungen" class="icon-btn" title="Einstellungen: Blöcke, Favoriten, Tasten">⚙️<span class="btn-text"> Einstellungen</span></button>
+  </div>
+</header>
+
+<!-- ============ WARNBANNER (fehlende Quelldateien) ============ -->
+<div id="warn-banner" class="warn-banner hidden">
+  <span id="warn-text"></span>
+  <button id="btn-warn-details" class="mini-btn">Details</button>
+</div>
+
+<!-- ============ HAUPTLAYOUT ============ -->
+<main class="layout">
+
+  <!-- ---------- LINKES DRITTEL: SCHNELLWAHL ---------- -->
+  <aside class="panel-links">
+    <div class="panel-kopf">
+      <h2>⚡ Schnellwahl</h2>
+      <span class="hint">Klick oder Taste</span>
+    </div>
+
+    <section class="sw-gruppe">
+      <h3>⭐ Favoriten</h3>
+      <div id="favoriten-liste" class="favoriten-grid"></div>
+    </section>
+
+    <section class="sw-gruppe sw-gruppe-liste">
+      <h3>🔢 Aktive Disziplinen</h3>
+      <input type="search" id="disz-filter" placeholder="🔍 Kennziffer, Titel oder Waffe…" autocomplete="off">
+      <div id="disz-liste" class="disz-liste"></div>
+    </section>
+
+    <section class="sw-gruppe">
+      <h3>🕐 Letzte Erfassungen</h3>
+      <ul id="letzte-liste" class="letzte-liste"></ul>
+    </section>
+  </aside>
+
+  <!-- ---------- RECHTS: OBEN EINGABE, UNTEN AKTIONEN ---------- -->
+  <section class="panel-rechts">
+
+    <div class="eingabe">
+      <!-- Disziplin-Anzeige (Pflichtfeld, wird links gesetzt) -->
+      <div id="disziplin-anzeige" class="disziplin-badge incomplete">
+        <span class="dz-label">Disziplin <span class="pflicht">*</span></span>
+        <span id="disziplin-text" class="dz-wert">– bitte links wählen –</span>
+      </div>
+      <input type="hidden" id="disziplin-id">
+
+      <div id="edit-hinweis" class="edit-hinweis hidden"></div>
+
+      <!-- Name -->
+      <div class="feld">
+        <label for="schuetze-input">👤 Schütze <span class="pflicht">*</span></label>
+        <div class="eingabe-mit-icon">
+          <input type="text" id="schuetze-input" list="schuetzen-datalist"
+                 placeholder="Name eingeben oder aus Liste wählen…"
+                 autocomplete="off" autocapitalize="words" spellcheck="false">
+          <datalist id="schuetzen-datalist"></datalist>
+          <button type="button" id="btn-schuetze-clear" class="clear-btn" title="Namensfeld leeren">✕</button>
+        </div>
+        <div id="schuetze-status" class="status"></div>
+      </div>
+
+      <!-- Speed-Helfer: Treffer − Zeit -->
+      <div id="speed-helfer" class="speed-helfer hidden">
+        <div class="speed-zeile">
+          <div class="feld">
+            <label for="treffer-input">Treffer</label>
+            <input type="text" id="treffer-input" inputmode="numeric" placeholder="z. B. 15" autocomplete="off">
+          </div>
+          <span class="speed-minus">−</span>
+          <div class="feld">
+            <label for="zeit-input">Zeit (s)</label>
+            <input type="text" id="zeit-input" inputmode="decimal" placeholder="z. B. 9,84" autocomplete="off">
+          </div>
+        </div>
+        <p id="speed-preview" class="speed-preview hint"></p>
+      </div>
+
+      <!-- Ergebnis -->
+      <div class="feld">
+        <label for="ergebnis-input">🎯 Ergebnis <span class="pflicht">*</span></label>
+        <div class="ergebnis-zeile">
+          <input type="text" id="ergebnis-input" inputmode="decimal" placeholder="z. B. 542" autocomplete="off">
+          <select id="einheit-select" disabled title="Einheit kommt aus der Disziplin">
+            <option value="ringe">Ringe</option>
+            <option value="treffer">Treffer</option>
+            <option value="punkte">Punkte</option>
+            <option value="zeit">Sekunden</option>
+          </select>
+        </div>
+        <input type="text" id="info-input" class="info-input" placeholder="Info (optional) – z. B. „von 75“ oder Serien" autocomplete="off">
+      </div>
+    </div>
+
+    <!-- Aktionen rechts unten -->
+    <div class="aktionen">
+      <p id="pflicht-hinweis" class="pflicht-hinweis">Pflicht: Disziplin + Name + Ergebnis</p>
+      <button id="btn-speichern" class="btn-primary" disabled>💾 Speichern <kbd>Enter</kbd></button>
+      <div class="aktions-reihe">
+        <button id="btn-neuer-schuetze" class="btn-secondary" title="Name und Ergebnis leeren, Disziplin bleibt">👤 Nächster Schütze</button>
+        <button id="btn-reset" class="btn-secondary" title="Formular komplett leeren (Esc)">↩ Reset</button>
+        <button id="btn-letzter-loeschen" class="btn-secondary btn-warn" title="Letzten Eintrag löschen (mit Rückgängig)">🗑 Letzter</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ MODAL: EINSTELLUNGEN ============ -->
+<div id="modal-einstellungen" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titel-einstellungen">
+  <div class="modal-content modal-gross">
+    <div class="modal-header">
+      <h2 id="titel-einstellungen">⚙️ Einstellungen</h2>
+      <button class="modal-close" data-close title="Schließen (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <details class="abschnitt" open>
+        <summary>🏷️ Titel der Auswertung</summary>
+        <div class="abschnitt-inhalt">
+          <label class="feld">
+            <span>Verein / Veranstaltung – erscheint in HTML, PDF und Excel</span>
+            <input type="text" id="verein-name" placeholder="z. B. SV Tell – Vereinsmeisterschaft 2026">
+          </label>
+        </div>
+      </details>
+
+      <details class="abschnitt" open>
+        <summary>🧱 Blöcke aktivieren (10xx, 11xx, 12xx, 13xx …)</summary>
+        <div class="abschnitt-inhalt">
+          <p class="hint">Nur aktivierte Blöcke erscheinen in der Schnellwahl links.</p>
+          <div class="werkzeug-reihe">
+            <button id="btn-alle-bloecke-an" class="mini-btn">Alle an</button>
+            <button id="btn-alle-bloecke-aus" class="mini-btn">Alle aus</button>
+          </div>
+          <div id="block-liste"></div>
+        </div>
+      </details>
+
+      <details class="abschnitt" open>
+        <summary>⭐ Favoriten</summary>
+        <div class="abschnitt-inhalt">
+          <p class="hint">Reihenfolge der Favoriten = Reihenfolge der Buttons links.</p>
+          <div id="fav-reihenfolge" class="fav-reihenfolge"></div>
+          <input type="search" id="fav-filter" placeholder="🔍 Disziplin suchen…" autocomplete="off">
+          <div id="fav-disz-liste" class="auswahl-liste"></div>
+        </div>
+      </details>
+
+      <details class="abschnitt">
+        <summary>⌨️ Schnellwahltasten belegen</summary>
+        <div class="abschnitt-inhalt">
+          <p class="hint">F1–F12 funktionieren immer. Ziffern und Buchstaben nur, wenn kein Eingabefeld aktiv ist.</p>
+          <div id="tasten-belegung" class="tasten-liste"></div>
+        </div>
+      </details>
+
+      <details class="abschnitt">
+        <summary>🧮 Wertungsrichtung je Disziplin</summary>
+        <div class="abschnitt-inhalt">
+          <p class="hint">Standard: höchste Zahl gewinnt. Steel Challenge: niedrigste Zeit (SC 4.01). Hier überschreibbar.</p>
+          <input type="search" id="wertung-filter" placeholder="🔍 Disziplin suchen…" autocomplete="off">
+          <div id="wertung-liste" class="tasten-liste"></div>
+        </div>
+      </details>
+
+      <details class="abschnitt">
+        <summary>💾 Daten: Beispieldaten, Backup, Zurücksetzen</summary>
+        <div class="abschnitt-inhalt">
+          <div class="daten-block">
+            <h4>Beispiel-VM (20 Schützen)</h4>
+            <label class="checkbox-zeile">
+              <input type="checkbox" id="muster-ersetzen">
+              <span>Vorhandene Ergebnisse vorher ersetzen</span>
+            </label>
+            <button id="btn-musterdaten" class="btn-secondary">📥 Musterdaten laden</button>
+          </div>
+
+          <div class="daten-block">
+            <h4>Backup</h4>
+            <p class="hint">JSON exportieren: im Export-Dialog. Wieder einspielen:</p>
+            <button id="btn-import-json" class="btn-secondary">📂 JSON-Backup importieren</button>
+            <input type="file" id="import-json-file" accept=".json,application/json" class="hidden">
+          </div>
+
+          <div class="daten-block">
+            <h4>Zurücksetzen</h4>
+            <div class="werkzeug-reihe">
+              <button id="btn-reset-ergebnisse" class="btn-secondary btn-warn">🗑 Alle Ergebnisse löschen</button>
+              <button id="btn-reset-alles" class="btn-secondary btn-danger">⚠️ Alles zurücksetzen</button>
+            </div>
+            <p class="hint">Schützen bleiben beim Löschen der Ergebnisse erhalten. Löschen ist per Toast rückgängig machbar.</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="abschnitt">
+        <summary>🩺 Diagnose</summary>
+        <div class="abschnitt-inhalt">
+          <button id="btn-diagnose-refresh" class="mini-btn">↻ Aktualisieren</button>
+          <pre id="diagnose-box" class="diagnose"></pre>
+        </div>
+      </details>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: AUSWERTUNG ============ -->
+<div id="modal-auswertung" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titel-auswertung">
+  <div class="modal-content modal-gross">
+    <div class="modal-header">
+      <h2 id="titel-auswertung">📊 Auswertung</h2>
+      <button class="modal-close" data-close title="Schließen (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="filter-reihe">
+        <label class="feld">
+          <span>Umfang</span>
+          <select id="auswertung-scope">
+            <option value="alle">Alle Disziplinen mit Ergebnissen</option>
+            <option value="aktiv">Nur aktivierte Blöcke</option>
+            <option value="favoriten">Nur Favoriten</option>
+          </select>
+        </label>
+        <label class="feld">
+          <span>Einzelne Disziplin</span>
+          <select id="auswertung-select">
+            <option value="">— einzelne Disziplin wählen —</option>
+          </select>
+        </label>
+      </div>
+      <div id="auswertung-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: ERGEBNISSE ============ -->
+<div id="modal-ergebnisse" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titel-ergebnisse">
+  <div class="modal-content modal-gross">
+    <div class="modal-header">
+      <h2 id="titel-ergebnisse">🧾 Ergebnisse</h2>
+      <button class="modal-close" data-close title="Schließen (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="filter-reihe">
+        <input type="search" id="erg-search" placeholder="🔍 Schütze, Disziplin oder Info…" autocomplete="off">
+        <select id="erg-filter-disziplin"><option value="">Alle Disziplinen</option></select>
+        <select id="erg-sort">
+          <option value="datum-neu">Neueste zuerst</option>
+          <option value="datum-alt">Älteste zuerst</option>
+          <option value="name">Nach Schütze</option>
+          <option value="disziplin">Nach Kennziffer</option>
+          <option value="wert-ab">Wert absteigend</option>
+          <option value="wert-auf">Wert aufsteigend</option>
+        </select>
+      </div>
+      <div class="werkzeug-reihe">
+        <span id="erg-count" class="hint">0 Einträge</span>
+        <button id="btn-erg-bulk-delete" class="mini-btn mini-danger">🗑 Auswahl löschen</button>
+      </div>
+      <div class="tabellen-scroll">
+        <table class="daten-tabelle">
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="erg-alle" title="Alle sichtbaren auswählen"></th>
+              <th>Schütze</th><th>Disziplin</th><th>Ergebnis</th><th>Info</th><th>Datum</th><th>Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="erg-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: SCHÜTZEN ============ -->
+<div id="modal-schuetzen" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titel-schuetzen">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="titel-schuetzen">👥 Schützen</h2>
+      <button class="modal-close" data-close title="Schließen (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="daten-block">
+        <h4>Namensliste importieren</h4>
+        <p class="hint">CSV oder TXT – ein Name pro Zeile (erste Spalte). Duplikate werden erkannt.</p>
+        <div class="werkzeug-reihe">
+          <input type="file" id="csv-import" accept=".csv,.txt,text/csv,text/plain">
+          <button id="btn-csv-import" class="btn-secondary">📥 Importieren</button>
+        </div>
+      </div>
+      <div class="werkzeug-reihe">
+        <input type="search" id="schuetzen-search" placeholder="🔍 Schütze suchen…" autocomplete="off">
+        <button id="btn-schuetze-neu" class="btn-secondary">➕ Neuer Schütze</button>
+      </div>
+      <ul id="schuetzen-liste-admin" class="schuetzen-liste"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: EXPORT ============ -->
+<div id="modal-export" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titel-export">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="titel-export">📤 Export</h2>
+      <button class="modal-close" data-close title="Schließen (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="filter-reihe">
+        <label class="feld">
+          <span>Umfang</span>
+          <select id="export-scope">
+            <option value="ergebnis">Alle Disziplinen mit Ergebnissen</option>
+            <option value="aktiv">Nur aktivierte Blöcke</option>
+            <option value="favoriten">Nur Favoriten</option>
+            <option value="disziplin">Eine einzelne Disziplin</option>
+          </select>
+        </label>
+        <select id="export-disziplin" class="hidden"></select>
+      </div>
+      <div id="export-formate" class="export-liste"></div>
+      <p class="hint">Gleichstände erhalten dieselbe Platzierung. Bei Mehrfachstarts zählt der beste Versuch.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: DOPPELSTART ============ -->
+<div id="modal-duplikat" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="titel-duplikat">
+  <div class="modal-content modal-klein">
+    <div class="modal-header">
+      <h2 id="titel-duplikat">⚠️ Ergebnis existiert bereits</h2>
+      <button class="modal-close" data-close title="Abbrechen (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="duplikat-text"></p>
+      <div class="duplikat-aktionen">
+        <button id="btn-dup-versuch" class="btn-primary">➕ Als zusätzlicher Versuch</button>
+        <button id="btn-dup-ueberschreiben" class="btn-secondary">♻️ Überschreiben</button>
+        <button id="btn-dup-abbrechen" class="btn-secondary">✕ Abbrechen</button>
+      </div>
+      <p class="hint">Bei mehreren Versuchen zählt in der Auswertung der beste.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TOASTS ============ -->
+<div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+<!-- ============ SKRIPTE ============
+     Reihenfolge ist wichtig:
+     1. disziplinen.js  – stellt SB bereit (noch leer)
+     2. db.js           – Persistenz
+     3. musterdaten.js  – Beispieldaten
+     4. export.js       – WERTUNG + EXPORT
+     5. app.js          – lädt die 4 Originaldateien selbst:
+                          dsb.js, bds-sp.js, bds-w.js, bds-sc.js
+                          (fetch + automatische Reparatur, Fallback Script-Tag)
+     Die Originaldateien bleiben unverändert im Ordner und werden hier
+     NICHT per <script> eingebunden.
+=================================== -->
+<script src="disziplinen.js"></script>
+<script src="db.js"></script>
+<script src="musterdaten.js"></script>
+<script src="export.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

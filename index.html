@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#16213e">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <title>🎯 Vereinsmeisterschaft</title>
+</head>
+<body>
+  <header>
+    <h1>🎯 Vereinsmeisterschaft</h1>
+    <nav>
+      <button data-view="erfassung" class="active">📝 Erfassen</button>
+      <button data-view="auswertung">🏆 Auswertung</button>
+      <button data-view="schuetzen">👥 Schützen</button>
+      <button data-view="admin">⚙️ Admin</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ERFASSUNG -->
+    <section id="view-erfassung" class="view active">
+      <h2>Ergebnis erfassen</h2>
+      <form id="ergebnis-form">
+        <label>Schütze:
+          <input type="text" id="schuetze-input" list="schuetzen-liste" placeholder="Name eingeben…" autocomplete="off" required>
+          <datalist id="schuetzen-liste"></datalist>
+        </label>
+
+        <label>Disziplin:
+          <select id="disziplin-select" required>
+            <option value="">— bitte wählen —</option>
+          </select>
+        </label>
+
+        <label>Wertung:
+          <span id="einheit-anzeige" class="badge">–</span>
+        </label>
+
+        <label>Ergebnis:
+          <input type="number" id="ergebnis-input" step="0.01" min="0" required>
+        </label>
+
+        <label>Info (optional):
+          <input type="text" id="info-input" placeholder="z.B. Treffer/Zeit bei Speed">
+        </label>
+
+        <button type="submit" class="primary">💾 Speichern</button>
+      </form>
+
+      <h3>Letzte Erfassungen</h3>
+      <ul id="letzte-eintraege" class="liste"></ul>
+    </section>
+
+    <!-- AUSWERTUNG -->
+    <section id="view-auswertung" class="view">
+      <h2>Auswertung</h2>
+      <label>Disziplin:
+        <select id="auswertung-select">
+          <option value="">— alle —</option>
+        </select>
+      </label>
+      <div id="auswertung-content"></div>
+    </section>
+
+    <!-- SCHÜTZEN -->
+    <section id="view-schuetzen" class="view">
+      <h2>Schützen verwalten</h2>
+      <div class="toolbar">
+        <input type="file" id="csv-import" accept=".csv,.txt">
+        <button id="csv-import-btn">📥 CSV importieren</button>
+        <button id="schuetze-neu-btn">➕ Neuer Schütze</button>
+      </div>
+      <p class="hint">CSV-Format: Eine Spalte mit Namen (eine Zeile pro Schütze)</p>
+      <ul id="schuetzen-liste-admin" class="liste"></ul>
+    </section>
+
+    <!-- ADMIN -->
+    <section id="view-admin" class="view">
+      <h2>Admin</h2>
+      <button id="export-btn">💾 Alle Daten exportieren (JSON)</button>
+      <button id="reset-btn" class="danger">🗑️ Alle Ergebnisse löschen</button>
+      <p class="hint">Disziplinen wurden aus BDS/DSB-Dateien geladen: <span id="disz-count">–</span> Stück</p>
+    </section>
+  </main>
+
+  <script src="disziplinen.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

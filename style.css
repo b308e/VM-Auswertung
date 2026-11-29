@@ -898,6 +898,93 @@ body.touch-mode .modal-content { max-height: 94vh; }
  * 17) Druck (App-Ansicht; Export-HTML hat eigenes Stylesheet)
  * ===================================================================== */
 @media print {
+  /* =====================================================================
+ * ÜBERLAPPUNGS-FIX – ans Dateiende
+ * ===================================================================== */
+
+/* 1) Grid-Kinder dürfen schrumpfen (sonst Overflow in Nachbarspalte) */
+.layout > * { min-width: 0; min-height: 0; }
+.left, .right { min-height: 0; }
+.left section { min-width: 0; }
+
+/* 2) Lange Texte umbrechen statt überlaufen */
+.quick-btn span, .quick-btn small,
+.disz-row span, .rank-card h3,
+.discipline strong, .check-row span, .key-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 3) Disziplin-Zeile: Nummer feste Spalte, Text darf umbrechen */
+.disz-row {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+}
+.disz-row span { white-space: normal; }
+
+/* 4) LETZTE EINTRÄGE: Grid statt Flex → 4 Spalten, kein Überlappen */
+.last-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.last-list li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.last-list li > b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.last-list li > button { flex: none; }
+
+/* 5) SCHÜTZEN-LISTE:同样 Grid */
+.admin-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.admin-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 6) ERGEBNIS-TABELLE: horizontales Scrollen statt Quetschen */
+#modal-ergebnisse .modal-body { overflow-x: auto; }
+.data-table { min-width: 640px; }
+.data-table td, .data-table th { vertical-align: top; }
+.data-table td:nth-child(2) { overflow-wrap: anywhere; }
+.data-table td:last-child { white-space: nowrap; }
+
+/* 7) RANGLISTEN: Tabellen dürfen scrollen, Titel darf umbrechen */
+.rank-card { overflow: hidden; }
+.rank-card h3 { flex-wrap: wrap; row-gap: 4px; }
+.rank-card table { display: block; overflow-x: auto; }
+.rank-card td, .rank-card th { overflow-wrap: anywhere; }
+
+/* 8) EINGABEBEREICH: Ergebnis + Einheit untereinander, wenn schmal */
+.result-row { flex-wrap: wrap; }
+.result-row input { min-width: 0; flex: 1 1 160px; }
+.result-row select { flex: 0 0 130px; }
+
+/* 9) AKTIONSBUTTONS: umbrechen statt überlappen */
+.actions > div { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.actions button { min-width: 0; overflow-wrap: anywhere; }
+
+/* 10) TOUCH: größere Zeilen, damit nichts kollidiert */
+body.touch-mode .last-list li { grid-template-columns: minmax(0,1fr) auto; row-gap: 4px; }
+body.touch-mode .last-list li > button { justify-self: end; }
+
+/* 11) Schmale Fenster: Listen kompakter */
+@media (max-width: 1100px) {
+  .last-list li { grid-template-columns: minmax(0,1fr) auto; row-gap: 4px; }
+  .last-list li > b { grid-column: 1 / -1; }
+}
   @page { size: A4; margin: 12mm; }
   body { overflow: visible; background: #fff; }
   header, .chips-bar, .warn-banner, .panel-left, .aktions-bereich,

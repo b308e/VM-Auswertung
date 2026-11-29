@@ -672,45 +672,54 @@
 
   /* ================= Ergebnisse-Tabelle ================= */
   function renderErgebnisse() {
-    const suche = $('erg-search').value.trim().toLowerCase();
-    const filterD = $('erg-filter-disziplin').value;
+    const search = $('erg-search').value.trim().toLowerCase();
+    const fd = $('erg-filter-disziplin').value;
     const sort = $('erg-sort').value;
-    let liste = [...state.ergebnisse];
-    if (filterD) liste = liste.filter(e => e.disziplinId === filterD);
-    if (suche) liste = liste.filter(e => {
+
+    let list = [...state.ergebnisse];
+    if (fd) list = list.filter(e => e.disziplinId === fd);
+    if (search) list = list.filter(e => {
       const d = findDisziplin(e.disziplinId);
-      return `${e.schuetzeName} ${d?.nr || ''} ${d?.titel || ''} ${e.info || ''}`.toLowerCase().includes(suche);
+      return `${e.schuetzeName} ${d?.nr || ''} ${d?.titel || ''} ${e.info || ''}`
+        .toLowerCase().includes(search);
     });
-    const cmp = {
-      'datum-neu': (a, b) => b.id - a.id,
-      'datum-alt': (a, b) => a.id - b.id,
+
+    const sortierer = {
+      'datum-neu': (a, b) => String(b.datum || '').localeCompare(String(a.datum || '')) || b.id - a.id,
+      'datum-alt': (a, b) => String(a.datum || '').localeCompare(String(b.datum || '')) || a.id - b.id,
       'name':      (a, b) => a.schuetzeName.localeCompare(b.schuetzeName, 'de'),
-      'disziplin': (a, b) => (findDisziplin(a.disziplinId)?.nr || '').localeCompare(findDisziplin(b.disziplinId)?.nr || '', 'de', { numeric: true }),
+      'disziplin': (a, b) => {
+        const da = findDisziplin(a.disziplinId), db = findDisziplin(b.disziplinId);
+        return String(da?.nr || '').localeCompare(String(db?.nr || ''), 'de', { numeric: true });
+      },
       'wert-ab':   (a, b) => b.wert - a.wert,
       'wert-auf':  (a, b) => a.wert - b.wert
-    }[sort] || ((a, b) => b.id - a.id);
-    liste.sort(cmp);
+    };
+    list.sort(sortierer[sort] || sortierer['datum-neu']);
 
-    $('erg-count').textContent = `${liste.length} von ${state.ergebnisse.length} Einträgen`;
-    const tb = $('erg-tbody');
-    tb.innerHTML = '';
-    for (const e of liste) {
+    $('erg-count').textContent = `${list.length} Einträge`;
+    $('erg-tbody').innerHTML = list.map(e => {
       const d = findDisziplin(e.disziplinId);
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td><input type="checkbox" data-id="${e.id}"></td>
+      const datum = e.datum ? new Date(e.datum).toLocaleString('de-DE') : '';
+      return `<tr>
+        <td><input type="checkbox" data-id="${e.id}"></td>
         <td>${esc(e.schuetzeName)}</td>
-        <td><b>${esc(d?.nr || '?')}</b> ${esc(d?.titel || e.disziplinId)}</td>
-        <td class="wert"><b>${WERTUNG.formatWert(e.wert, d?.einheit)}</b> <small>${esc(d?.einheitLabel || '')}</small></td>
-        <td class="meta">${esc(e.info || '')}</td>
-        <td class="meta">${e.datum ? new Date(e.datum).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</td>
-        <td><button class="mini-btn" data-edit="${e.id}" title="Bearbeiten">✎</button>
-            <button class="mini-btn mini-danger" data-del="${e.id}" title="Löschen">🗑</button></td>`;
-      tr.querySelector('[data-edit]').onclick = () => ladeZumBearbeiten(e.id);
-      tr.querySelector('[data-del]').onclick = () => loescheErgebnis(e.id);
-      tb.appendChild(tr);
-    }
-    if (!liste.length) tb.innerHTML = '<tr><td colspan="7" class="hint">Keine Einträge.</td></tr>';
-    $('erg-alle').checked = false;
+        <td><b>${esc(d?.nr || '?')}</b> ${esc(d?.titel || '')}</td>
+        <td>${WERTUNG.formatWert(e.wert, d?.einheit)} ${esc(d?.einheitLabel || '')}</td>
+        <td>${esc(e.info || '')}</td>
+        <td>${esc(datum)}</td>
+        <td><button type="button" data-edit="${e.id}">✎</button> <button type="button" data-del="${e.id}">🗑</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7">Keine Einträge.</td></tr>';
+
+    // Handler nach JEDEM Render neu setzen
+    $('erg-tbody').querySelectorAll('[data-edit]').forEach(b =>
+      b.onclick = () => ladeZumBearbeiten(Number(b.dataset.edit)));
+    $('erg-tbody').querySelectorAll('[data-del]').forEach(b =>
+      b.onclick = () => loescheErgebnis(Number(b.dataset.del)));
+
+    const alle = $('erg-alle');
+    if (alle) alle.checked = false;
   }
 
   async function bulkLoeschen() {
@@ -819,6 +828,11 @@
   function offenesModal() {
     return [...document.querySelectorAll('.modal:not(.hidden)')].pop() || null;
   }
+  function schliesseModal(id) {
+    // Duplikat-Dialog hängt an einem Promise → muss sauber "abbrechen" auflösen
+    if (id === 'modal-duplikat') { duplikatAntwort('abbrechen'); return; }
+    toggleModal(id, false);
+  }
 
   function setupKeyboard() {
     document.addEventListener('keydown', e => {
@@ -867,7 +881,7 @@
     $('btn-schuetzen').onclick = () => toggleModal('modal-schuetzen', true);
     $('btn-warn-details').onclick = () => toggleModal('modal-einstellungen', true);
 
-        document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === t.dataset.tab));
     });
@@ -888,7 +902,6 @@
 
     $('disz-filter').addEventListener('input', renderDiszListe);
     $('fav-filter').addEventListener('input', renderFavListe);
-    ('wertung-filter').length; // noop guard
     $('wertung-filter').addEventListener('input', renderWertungListe);
     $('verein-name').addEventListener('change', async e => { await persist('vereinsname', e.target.value.trim() || 'Vereinsmeisterschaft'); toast('Titel gespeichert.', 'ok', 1500); });
 
@@ -953,6 +966,14 @@
     $('btn-dup-ueberschreiben').onclick = () => duplikatAntwort('ueberschreiben');
     $('btn-dup-versuch').onclick = () => duplikatAntwort('versuch');
     $('btn-dup-abbrechen').onclick = () => duplikatAntwort('abbrechen');
+
+    // Schließen: ✕-Button und Klick auf den dunklen Hintergrund
+    document.querySelectorAll('.modal').forEach(m => {
+      m.addEventListener('click', e => {
+        if (e.target.closest('[data-close]')) { schliesseModal(m.id); return; }
+        if (e.target === m) schliesseModal(m.id);
+      });
+    });
   }
 
   /* ================= Selects füllen / Gesamt-Render ================= */

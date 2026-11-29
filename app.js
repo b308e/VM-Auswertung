@@ -291,6 +291,7 @@
     erg.placeholder = d.einheit === 'zeit' ? 'Gesamtzeit in Sekunden, z. B. 84,62'
       : d.einheit === 'treffer' ? 'z. B. 28' : d.einheit === 'punkte' ? 'z. B. 5,16' : 'z. B. 542';
     if (d.einheit === 'punkte') erg.removeAttribute('min'); else erg.min = '0';
+    if (d.maxWert != null) erg.max = String(d.maxWert); else erg.removeAttribute('max');
     if (speed) berechneSpeed();
 
     document.querySelectorAll('.disz-item, .schnellwahl-btn').forEach(el =>
@@ -324,14 +325,28 @@
     const name = $('schuetze-input').value.trim();
     const wert = parseZahl($('ergebnis-input').value);
     const disz = $('disziplin-id').value;
+    const d = findDisziplin(disz);
     const fehlend = [];
     if (!disz) fehlend.push('Disziplin');
     if (!name) fehlend.push('Name');
     if (!Number.isFinite(wert)) fehlend.push('Ergebnis');
-    const ok = fehlend.length === 0;
+
+    /* Höchstlimit der Disziplin prüfen (aus Schusszahl abgeleitet) */
+    let bereichsFehler = '';
+    if (Number.isFinite(wert) && d) {
+      if (d.maxWert != null && wert > d.maxWert) {
+        bereichsFehler = `Ergebnis zu hoch – max. ${WERTUNG.formatWert(d.maxWert, d.einheit)}` +
+          (d.einheit === 'ringe' && d.schuss ? ` (${d.schuss} Schuss × 10 Ringe)` : '');
+      } else if (wert < 0) {
+        bereichsFehler = 'Ergebnis darf nicht negativ sein.';
+      }
+    }
+
+    const ok = fehlend.length === 0 && !bereichsFehler;
     $('btn-speichern').disabled = !ok;
     $('pflicht-hinweis').textContent = ok
       ? (state.editId ? 'Bearbeitung aktiv – Speichern aktualisiert den Eintrag.' : 'Bereit – Enter speichert.')
+      : bereichsFehler ? '⚠️ ' + bereichsFehler
       : 'Pflicht: ' + fehlend.join(' + ');
     $('pflicht-hinweis').classList.toggle('ok', ok);
     $('disziplin-anzeige').classList.toggle('incomplete', !disz);

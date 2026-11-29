@@ -176,6 +176,17 @@ function normalisiereDisziplin(d, teil) {
   const titel = d.titel || '';
   const waffe = d.waffe || '';
 
+  /* Höchstwert aus der Schusszahl ableiten:
+   * Ringe  = 10 pro Schuss (z. B. 2.10: 60 Schuss → max. 600)
+   * Treffer = 1 pro Schuss
+   * Ohne Schussangabe (z. B. BDS) bleibt maxWert null → keine Obergrenze. */
+  const schuss = Number(d.schuss);
+  let maxWert = null;
+  if (Number.isFinite(schuss) && schuss > 0) {
+    if (einheit === 'ringe') maxWert = schuss * 10;
+    else if (einheit === 'treffer') maxWert = schuss;
+  }
+
   return {
     ...d,                              // alle Originalfelder bleiben erhalten
     id: d.id || `${verband}-${nr}`,
@@ -193,6 +204,8 @@ function normalisiereDisziplin(d, teil) {
     einheit,
     einheitLabel: EINHEIT_LABEL[einheit] || einheit,
     richtung,                          // 'hoch' | 'runter' (Default, überschreibbar)
+    minWert: 0,
+    maxWert,                           // aus Schusszahl abgeleitet, sonst null
     label: `${nr} · ${titel}${waffe ? ' – ' + waffe : ''}`,
     kurz: `${nr} ${titel}`.trim(),
     suchtext: [nr, d.nr2, titel, waffe, d.art, verband, teil.key]

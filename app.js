@@ -1,6 +1,12 @@
 /* =====================================================================
  * app.js – VM-Auswertung
- * Passt zu index.html (dunkles Design) und disziplinen.js (eingebettet)
+ * ---------------------------------------------------------------------
+ * Workflow:
+ *   1. Disziplin-Nummer tippen (253 findet 2.53) -> automatisch zum Namen
+ *   2. Name tippen, Autovervollständigung, Tab/Enter bestätigt -> Ergebnis
+ *   3. Ergebnis tippen, Tab/Enter speichert -> zurück zur Nummer
+ * Tab und Enter sind gleichwertig.
+ * Alle übrigen Funktionen bleiben erhalten.
  * ===================================================================== */
 'use strict';
 
@@ -14,6 +20,9 @@
   };
   const key = s => String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de');
 
+  /* Nur Ziffern und Buchstaben, für Nummernvergleich */
+  const nurZiffern = s => String(s || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+
   const state = {
     disziplinen: [], bloecke: [], schuetzen: [], ergebnisse: [],
     settings: {}, aktuelleDisziplin: null, editId: null, quellen: []
@@ -26,7 +35,6 @@
     vereinsname: 'Vereinsmeisterschaft'
   });
 
-  /* ---------- Toast ---------- */
   function toast(text) {
     const box = $('toast-container');
     if (!box) return;
@@ -37,7 +45,6 @@
     setTimeout(() => el.remove(), 4500);
   }
 
-  /* ---------- Daten ---------- */
   async function loadData() {
     state.schuetzen = await DB.getAll('schuetzen');
     state.ergebnisse = await DB.getAll('ergebnisse');
@@ -56,7 +63,6 @@
     await DB.setEinstellung(k, v);
   }
 
-  /* ---------- Modus ---------- */
   function applyMode(mode) {
     document.body.classList.remove('pc-mode', 'touch-mode');
     document.body.classList.add(mode + '-mode');
@@ -67,20 +73,15 @@
     DB.setEinstellung('modus', mode);
   }
 
-  /* ---------- Kopf ---------- */
   function renderHeader() {
     $('chip-schuetzen').textContent = state.schuetzen.length;
     $('chip-ergebnisse').textContent = state.ergebnisse.length;
     $('chip-disziplinen').textContent = activeDisziplinen().length;
-
     const bv = $('brand-verein');
     if (bv) bv.textContent = state.settings.vereinsname || 'Schützenverein';
-
     const fehlend = state.quellen.filter(q => !q.ok);
     $('warn-banner').classList.toggle('hidden', fehlend.length === 0);
-    $('warn-text').textContent = fehlend.length
-      ? 'Quellen fehlen: ' + fehlend.map(q => q.file).join(', ')
-      : '';
+    $('warn-text').textContent = fehlend.length ? 'Quellen fehlen: ' + fehlend.map(q => q.file).join(', ') : '';
   }
 
   function renderNames() {
@@ -93,7 +94,6 @@
     });
   }
 
-  /* ---------- Badges ---------- */
   function badges(d) {
     const wbkKlasse = { gruen: 'wbk-gruen', gelb: 'wbk-gelb', beide: 'wbk-beide' }[d.wbk] || '';
     const teile = [`<span class="badge-item verband">${esc(d.verband)}</span>`];
@@ -103,7 +103,6 @@
     return `<span class="badges">${teile.join('')}</span>`;
   }
 
-  /* ---------- Schnellwahl links ---------- */
   function renderFavoriten() {
     const box = $('favoriten-liste');
     box.innerHTML = '';
@@ -121,15 +120,47 @@
       b.dataset.id = id;
       b.innerHTML = `${t ? '<kbd>' + esc(t) + '</kbd>' : ''}<b>${esc(d.nr)}</b>
         <span>${esc(d.titel)}</span>${d.waffe ? '<small>' + esc(d.waffe) + '</small>' : ''}`;
-      b.onclick = () => selectDisziplin(id);
+      b.onclick = () => { selectDisziplin(id); fokusName(); };
       box.appendChild(b);
     }
   }
 
+  /* ---------- Nummernsuche: 253 findet 2.53 ---------- */
+  function nummernTreffer(eingabe) {
+    const q = nurZiffern(eingabe);
+    if (!q) return [];
+    const pool = activeDisziplinen();
+
+    // 1) Exakte Kurzform (nr oder nr2 ohne Punkt/Leerzeichen)
+    const exakt = pool.filter(d =>
+      nurZiffern(d.nr) === q || (d.nr2 && nurZiffern(d.nr2) === q));
+    if (exakt.length) return exakt;
+
+    // 2) Präfix der Kurzform
+    const praefix = pool.filter(d =>
+      nurZiffern(d.nr).startsWith(q) || (d.nr2 && nurZiffern(d.nr2).startsWith(q)));
+    if (praefix.length) return praefix;
+
+    return [];
+  }
+
   function renderDiszListe() {
     const box = $('disz-liste');
-    const filter = $('disz-filter').value.trim().toLowerCase();
-    const list = activeDisziplinen().filter(d => !filter || d.suchtext.includes(filter));
+    const eingabe = $('disz-filter').value.trim();
+    const filter = eingabe.toLowerCase();
+    const q = nurZiffern(eingabe);
+
+    let list;
+    if (q && /^\d/.test(eingabe)) {
+      // Zahleneingabe: Nummernsuche ohne Punkt
+      list = nummernTreffer(eingabe);
+      if (!list.length) {
+        list = activeDisziplinen().filter(d => d.suchtext.includes(filter));
+      }
+    } else {
+      list = activeDisziplinen().filter(d => !filter || d.suchtext.includes(filter));
+    }
+
     box.innerHTML = '';
     for (const d of list.slice(0, 200)) {
       const row = document.createElement('button');
@@ -138,11 +169,13 @@
       row.dataset.id = d.id;
       row.innerHTML = `<b>${esc(d.nr)}</b>
         <span>${esc(d.titel)}${d.waffe ? '<br>' + esc(d.waffe) : ''}${badges(d)}</span>`;
-      row.onclick = () => selectDisziplin(d.id);
+      row.onclick = () => { selectDisziplin(d.id); fokusName(); };
       box.appendChild(row);
     }
     if (list.length > 200) box.insertAdjacentHTML('beforeend', '<p class="hint" style="padding:8px">Filter eingrenzen…</p>');
-    if (!list.length) box.innerHTML = '<p class="hint" style="padding:8px">Keine aktiven Disziplinen.</p>';
+    if (!list.length) box.innerHTML = '<p class="hint" style="padding:8px">Keine passenden Disziplinen.</p>';
+
+    return list;
   }
 
   function renderLetzte() {
@@ -172,38 +205,34 @@
     $('disziplin-anzeige').classList.remove('incomplete');
     $('einheit-select').value = d.einheit;
 
-    const isSpeed = !!d.speed;
-    $('speed-helfer').classList.toggle('hidden', !isSpeed);
-    $('ergebnis-input').readOnly = isSpeed;
-    $('ergebnis-input').placeholder = d.einheit === 'zeit' ? 'Gesamtzeit, z. B. 84,62' : 'z. B. 542';
-    if (isSpeed) calcSpeed();
+    /* Speed: nur Endergebnis nötig, Zusatzfelder bleiben versteckt */
+    $('speed-helfer').classList.add('hidden');
+    $('ergebnis-input').readOnly = false;
+    $('ergebnis-input').placeholder =
+      d.einheit === 'zeit' ? 'Gesamtzeit, z. B. 84,62'
+      : d.einheit === 'punkte' ? 'Punkte, z. B. 5,16'
+      : d.einheit === 'treffer' ? 'Treffer, z. B. 28'
+      : 'Ringe, z. B. 542';
 
     document.querySelectorAll('.quick-btn,.disz-row').forEach(el =>
       el.classList.toggle('active', el.dataset.id === id));
     checkValid();
-    focusInput();
   }
 
-  function focusInput() {
-    if (!$('schuetze-input').value.trim()) $('schuetze-input').focus();
-    else if (!$('speed-helfer').classList.contains('hidden')) $('treffer-input').focus();
-    else $('ergebnis-input').focus();
+  function fokusName() {
+    const f = $('schuetze-input');
+    f.focus();
+    f.select();
   }
-
-  function calcSpeed() {
-    const t = num($('treffer-input').value);
-    const z = num($('zeit-input').value);
-    if (Number.isFinite(t) && Number.isFinite(z)) {
-      const w = Math.round((t - z) * 100) / 100;
-      $('ergebnis-input').value = String(w).replace('.', ',');
-      $('speed-preview').textContent =
-        `${t} Treffer − ${z.toFixed(2).replace('.', ',')} s = ${WERTUNG.formatWert(w, 'punkte')} Punkte`;
-      $('info-input').value = `${t} Treffer · ${z.toFixed(2).replace('.', ',')} s`;
-    } else {
-      $('ergebnis-input').value = '';
-      $('speed-preview').textContent = 'Treffer und Zeit eingeben.';
-    }
-    checkValid();
+  function fokusErgebnis() {
+    const f = $('ergebnis-input');
+    f.focus();
+    f.select();
+  }
+  function fokusNummer() {
+    const f = $('disz-filter');
+    f.focus();
+    f.select();
   }
 
   function checkValid() {
@@ -211,12 +240,12 @@
     const wert = num($('ergebnis-input').value);
     const disz = $('disziplin-id').value;
     const missing = [];
-    if (!name) missing.push('Name');
     if (!disz) missing.push('Disziplin');
+    if (!name) missing.push('Name');
     if (!Number.isFinite(wert)) missing.push('Ergebnis');
 
     $('btn-speichern').disabled = missing.length > 0;
-    $('pflicht-hinweis').textContent = missing.length ? 'Pflicht: ' + missing.join(' + ') : 'Bereit zum Speichern.';
+    $('pflicht-hinweis').textContent = missing.length ? 'Pflicht: ' + missing.join(' + ') : 'Bereit – Tab oder Enter speichert.';
     $('pflicht-hinweis').classList.toggle('ok', missing.length === 0);
     $('disziplin-anzeige').classList.toggle('incomplete', !disz);
 
@@ -228,7 +257,8 @@
     return missing.length === 0;
   }
 
-  function resetForm(keepDiscipline = false) {
+  /* Nach dem Speichern: alles leeren, Fokus auf Nummernfeld */
+  function resetForm(voll = true) {
     state.editId = null;
     $('edit-hinweis').classList.add('hidden');
     $('btn-speichern').innerHTML = 'Speichern <kbd>Enter</kbd>';
@@ -237,19 +267,20 @@
     $('info-input').value = '';
     $('treffer-input').value = '';
     $('zeit-input').value = '';
-    $('speed-preview').textContent = '';
-    if (!keepDiscipline) {
+    if (voll) {
       state.aktuelleDisziplin = null;
       $('disziplin-id').value = '';
       $('disziplin-text').textContent = '– bitte wählen –';
       $('disziplin-anzeige').classList.add('incomplete');
+      $('disz-filter').value = '';
       document.querySelectorAll('.quick-btn,.disz-row').forEach(el => el.classList.remove('active'));
+      renderDiszListe();
     }
     checkValid();
-    $('schuetze-input').focus();
+    fokusNummer();
   }
 
-  /* ---------- Speichern / Löschen / Bearbeiten ---------- */
+  /* ---------- Speichern ---------- */
   async function speichern() {
     if (!checkValid()) return;
 
@@ -257,9 +288,6 @@
     const d = state.aktuelleDisziplin;
     const wert = num($('ergebnis-input').value);
     const info = $('info-input').value.trim();
-    const t = num($('treffer-input').value);
-    const z = num($('zeit-input').value);
-    const isSpeed = !$('speed-helfer').classList.contains('hidden');
 
     try {
       const r = await DB.getOrCreateSchuetze(name);
@@ -270,9 +298,7 @@
         schuetzeName: r.schuetze.name,
         disziplinId: d.id,
         wert, info,
-        datum: new Date().toISOString(),
-        ...(isSpeed && Number.isFinite(t) ? { treffer: t } : {}),
-        ...(isSpeed && Number.isFinite(z) ? { zeit: z } : {})
+        datum: new Date().toISOString()
       };
 
       if (state.editId) {
@@ -293,7 +319,7 @@
         } else {
           await DB.add('ergebnisse', rec);
         }
-        toast('Gespeichert.');
+        toast(`Gespeichert: ${r.schuetze.name} · ${d.nr} · ${WERTUNG.formatWert(wert, d.einheit)}`);
       }
 
       await loadData();
@@ -326,12 +352,10 @@
     $('schuetze-input').value = e.schuetzeName;
     $('ergebnis-input').value = String(e.wert).replace('.', ',');
     $('info-input').value = e.info || '';
-    if (e.treffer != null) $('treffer-input').value = e.treffer;
-    if (e.zeit != null) $('zeit-input').value = String(e.zeit).replace('.', ',');
     checkValid();
+    fokusErgebnis();
   }
 
-  /* ---------- Selects ---------- */
   function fillSelects() {
     const withData = new Set(state.ergebnisse.map(e => e.disziplinId));
     const opts = state.disziplinen.filter(d => withData.has(d.id))
@@ -342,7 +366,6 @@
       .map(d => `<option value="${esc(d.id)}">${esc(d.nr)} · ${esc(d.titel)}</option>`).join('');
   }
 
-  /* ---------- Auswertung ---------- */
   function renderAuswertung() {
     const sel = $('auswertung-select').value;
     const scope = $('auswertung-scope').value;
@@ -353,10 +376,7 @@
 
     const listen = WERTUNG.alleRanglisten(pool, state.ergebnisse, state.settings.wertungOverride || {});
     const box = $('auswertung-content');
-    if (!listen.length) {
-      box.innerHTML = '<p class="hint">Keine Ergebnisse vorhanden.</p>';
-      return;
-    }
+    if (!listen.length) { box.innerHTML = '<p class="hint">Keine Ergebnisse vorhanden.</p>'; return; }
     box.innerHTML = listen.map(l => {
       const d = l.disziplin;
       return `<section class="rank-card">
@@ -375,7 +395,6 @@
     }).join('');
   }
 
-  /* ---------- Ergebnisse ---------- */
   function renderErgebnisse() {
     const search = $('erg-search').value.trim().toLowerCase();
     const fd = $('erg-filter-disziplin').value;
@@ -404,7 +423,6 @@
     tb.querySelectorAll('[data-del]').forEach(b => b.onclick = () => deleteErgebnis(Number(b.dataset.del)));
   }
 
-  /* ---------- Schützen ---------- */
   function renderSchuetzen() {
     const search = $('schuetzen-search').value.trim().toLowerCase();
     const ul = $('schuetzen-liste-admin');
@@ -430,7 +448,6 @@
     });
   }
 
-  /* ---------- Einstellungen ---------- */
   function renderSettings() {
     $('verein-name').value = state.settings.vereinsname || 'Vereinsmeisterschaft';
     renderBlocks();
@@ -498,7 +515,6 @@
     const box = $('tasten-belegung');
     const fav = (state.settings.favoriten || []).map(findD).filter(Boolean);
     if (!fav.length) { box.innerHTML = '<p class="hint">Erst Favoriten auswählen.</p>'; return; }
-
     const keys = ['F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12',
       ...'123456789'.split(''), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
     box.innerHTML = '';
@@ -544,13 +560,12 @@
     const db = await DB.diagnose();
     const sb = SB.diagnose();
     $('diagnose-box').textContent =
-      'QUELLEN:\n' + state.quellen.map(q => `${q.ok ? '✔' : '✖'} ${q.file}${q.fehler ? ' – ' + q.fehler : ''}`).join('\n') +
+      'QUELLEN:\n' + state.quellen.map(q => `${q.ok ? 'OK' : 'FEHLT'} ${q.file}${q.fehler ? ' – ' + q.fehler : ''}`).join('\n') +
       '\n\nTEILE:\n' + sb.jeTeil.map(t => `${t.key}: ${t.count}`).join('\n') +
       `\nGesamt: ${sb.anzahlDisziplinen}\nFehlend: ${sb.fehlend.join(', ') || 'keine'}` +
       `\n\nDATENBANK: Version ${db.version}\nSchützen: ${db.counts.schuetzen}\nErgebnisse: ${db.counts.ergebnisse}\nEinstellungen: ${db.counts.einstellungen}`;
   }
 
-  /* ---------- Gesamt-Render ---------- */
   function renderAll() {
     renderHeader();
     renderNames();
@@ -564,7 +579,6 @@
     if (!$('modal-schuetzen').classList.contains('hidden')) renderSchuetzen();
   }
 
-  /* ---------- Modals ---------- */
   function openModal(id) {
     $(id).classList.remove('hidden');
     if (id === 'modal-einstellungen') renderSettings();
@@ -574,7 +588,6 @@
   }
   function closeModal(id) { $(id)?.classList.add('hidden'); }
 
-  /* ---------- Import ---------- */
   async function csvImport() {
     const f = $('csv-import').files[0];
     if (!f) { alert('Bitte CSV-Datei wählen.'); return; }
@@ -608,7 +621,82 @@
     $('import-json-file').value = '';
   }
 
-  /* ---------- Events ---------- */
+  /* =====================================================================
+   * WORKFLOW: Tab und Enter gleichwertig
+   * ===================================================================== */
+
+  /* Nummernfeld: bei eindeutigem Treffer sofort weiter */
+  function nummerEingabe() {
+    const eingabe = $('disz-filter').value.trim();
+    renderDiszListe();
+
+    if (!eingabe) return;
+
+    // Nur bei reiner Zahleneingabe automatisch weiterschalten
+    if (!/^[\d.\s]+$/.test(eingabe)) return;
+
+    const treffer = nummernTreffer(eingabe);
+    if (treffer.length === 1) {
+      selectDisziplin(treffer[0].id);
+      fokusName();
+    }
+  }
+
+  /* Tab/Enter im Nummernfeld */
+  function nummerWeiter() {
+    const eingabe = $('disz-filter').value.trim();
+    if (!eingabe) { fokusName(); return; }
+
+    const treffer = nummernTreffer(eingabe);
+    if (treffer.length === 1) {
+      selectDisziplin(treffer[0].id);
+      fokusName();
+      return;
+    }
+    if (treffer.length > 1) {
+      selectDisziplin(treffer[0].id);
+      toast(`${treffer.length} Treffer – ${treffer[0].nr} gewählt. Pfeil runter oder Klick zum Wechseln.`);
+      fokusName();
+      return;
+    }
+    // Kein Treffer: Textsuche versuchen
+    const q = eingabe.toLowerCase();
+    const text = activeDisziplinen().filter(d => d.suchtext.includes(q));
+    if (text.length >= 1) {
+      selectDisziplin(text[0].id);
+      fokusName();
+      return;
+    }
+    toast('Keine Disziplin gefunden: ' + eingabe);
+  }
+
+  /* Tab/Enter im Namensfeld */
+  function nameWeiter() {
+    const f = $('schuetze-input');
+    const wert = f.value.trim();
+    if (!wert) { toast('Bitte Namen eingeben.'); return; }
+
+    // Autovervollständigung: eindeutiger Präfix-Treffer wird ergänzt
+    const known = state.schuetzen.filter(s => s.name.toLowerCase().startsWith(wert.toLowerCase()));
+    if (known.length === 1 && known[0].name.toLowerCase() !== wert.toLowerCase()) {
+      f.value = known[0].name;
+    }
+    checkValid();
+
+    if (!$('disziplin-id').value) {
+      toast('Bitte zuerst eine Disziplin wählen.');
+      fokusNummer();
+      return;
+    }
+    fokusErgebnis();
+  }
+
+  /* Tab/Enter im Ergebnisfeld */
+  function ergebnisWeiter() {
+    if (checkValid()) speichern();
+    else toast('Pflichtfelder fehlen.');
+  }
+
   function setupEvents() {
     $('btn-pc').onclick = () => applyMode('pc');
     $('btn-touch').onclick = () => applyMode('touch');
@@ -619,33 +707,37 @@
     $('btn-schuetzen').onclick = () => openModal('modal-schuetzen');
     $('btn-warn-details').onclick = () => openModal('modal-einstellungen');
 
-    // Schließen per Delegation – funktioniert auch bei dynamisch erzeugten Buttons
     document.addEventListener('click', e => {
       const cb = e.target.closest('[data-close]');
       if (cb) { cb.closest('.modal')?.classList.add('hidden'); return; }
       if (e.target.classList?.contains('modal')) e.target.classList.add('hidden');
     });
 
-    // Tabs
     document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === t.dataset.tab));
     });
 
+    /* --- Workflow-Felder --- */
+    $('disz-filter').addEventListener('input', nummerEingabe);
     $('schuetze-input').addEventListener('input', checkValid);
     $('ergebnis-input').addEventListener('input', checkValid);
-    $('treffer-input').addEventListener('input', calcSpeed);
-    $('zeit-input').addEventListener('input', calcSpeed);
-    $('btn-schuetze-clear').onclick = () => { $('schuetze-input').value = ''; checkValid(); $('schuetze-input').focus(); };
+
+    $('btn-schuetze-clear').onclick = () => { $('schuetze-input').value = ''; checkValid(); fokusName(); };
     $('btn-speichern').onclick = speichern;
-    $('btn-reset').onclick = () => resetForm(false);
-    $('btn-neuer-schuetze').onclick = () => resetForm(true);
+    $('btn-reset').onclick = () => resetForm(true);
+    $('btn-neuer-schuetze').onclick = () => {
+      $('schuetze-input').value = '';
+      $('ergebnis-input').value = '';
+      $('info-input').value = '';
+      checkValid();
+      fokusName();
+    };
     $('btn-letzter-loeschen').onclick = () => {
       const last = [...state.ergebnisse].sort((a, b) => b.id - a.id)[0];
       if (last) deleteErgebnis(last.id); else toast('Keine Einträge vorhanden.');
     };
 
-    $('disz-filter').addEventListener('input', renderDiszListe);
     $('fav-filter').addEventListener('input', renderFavSettings);
     $('verein-name').addEventListener('change', async e => {
       await saveSetting('vereinsname', e.target.value.trim() || 'Vereinsmeisterschaft');
@@ -710,33 +802,51 @@
       toast(r.meldung);
     });
 
-    // Tastatur
+    /* --- Tastatur: Tab und Enter gleichwertig --- */
     document.addEventListener('keydown', e => {
+      const aktiv = document.activeElement;
+      const id = aktiv?.id || '';
+
+      /* Escape */
       if (e.key === 'Escape') {
         const m = [...document.querySelectorAll('.modal:not(.hidden)')].pop();
         if (m) m.classList.add('hidden');
-        else resetForm(false);
+        else resetForm(true);
         return;
       }
-      const active = document.activeElement;
-      const inField = active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName);
 
-      if (e.key === 'Enter') {
-        if (active?.id === 'schuetze-input') { e.preventDefault(); focusInput(); return; }
-        if (['ergebnis-input', 'treffer-input', 'zeit-input', 'info-input'].includes(active?.id)) {
-          e.preventDefault();
-          if (checkValid()) speichern();
-          return;
-        }
+      /* Tab / Enter in den Workflow-Feldern */
+      const istWeiter = (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey));
+      if (istWeiter) {
+        if (id === 'disz-filter') { e.preventDefault(); nummerWeiter(); return; }
+        if (id === 'schuetze-input') { e.preventDefault(); nameWeiter(); return; }
+        if (id === 'ergebnis-input') { e.preventDefault(); ergebnisWeiter(); return; }
+        if (id === 'info-input') { e.preventDefault(); ergebnisWeiter(); return; }
       }
+
+      /* Shift+Tab: zurück */
+      if (e.key === 'Tab' && e.shiftKey) {
+        if (id === 'schuetze-input') { e.preventDefault(); fokusNummer(); return; }
+        if (id === 'ergebnis-input') { e.preventDefault(); fokusName(); return; }
+        if (id === 'info-input') { e.preventDefault(); fokusErgebnis(); return; }
+      }
+
+      /* Pfeil runter im Nummernfeld: ersten Listentreffer wählen */
+      if (e.key === 'ArrowDown' && id === 'disz-filter') {
+        const erste = $('disz-liste').querySelector('.disz-row');
+        if (erste) { e.preventDefault(); selectDisziplin(erste.dataset.id); fokusName(); }
+        return;
+      }
+
+      /* Schnellwahltasten F1-F12, Ziffern/Buchstaben nur außerhalb von Feldern */
       if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const inField = aktiv && ['INPUT', 'SELECT', 'TEXTAREA'].includes(aktiv.tagName);
       const t = /^F\d{1,2}$/.test(e.key) ? e.key : (!inField && e.key.length === 1 ? e.key.toUpperCase() : null);
       const sw = t && (state.settings.schnellwahl || []).find(x => x.taste === t);
-      if (sw) { e.preventDefault(); selectDisziplin(sw.disziplinId); }
+      if (sw) { e.preventDefault(); selectDisziplin(sw.disziplinId); fokusName(); }
     });
   }
 
-  /* ---------- Boot ---------- */
   async function boot() {
     try {
       $('boot-text').textContent = 'Datenbank öffnen…';
@@ -764,9 +874,8 @@
       setupEvents();
       renderAll();
 
-      if ((state.settings.favoriten || []).length) selectDisziplin(state.settings.favoriten[0]);
       $('boot').classList.add('hidden');
-      $('schuetze-input').focus();
+      fokusNummer();
     } catch (e) {
       console.error('[BOOT]', e);
       $('boot-text').textContent = 'Start fehlgeschlagen: ' + e.message;

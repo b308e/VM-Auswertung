@@ -1,28 +1,16 @@
 /* =====================================================================
  * app.js – VM-Auswertung
  * ---------------------------------------------------------------------
- * Drei Eingabemodi (im Menü wählbar):
+ * Eingabemodi: STANDARD / SUPER FAST / S.M.A.R.T (im Menü wählbar)
+ * Tab und Enter sind gleichwertig.
  *
- *   STANDARD    Nummer tippen -> Name -> Ergebnis -> Speichern,
- *               danach alles leer, Fokus auf Nummernfeld.
+ * Schützen-Status:
+ *   grün  im System
+ *   gelb  nicht im System (wird beim Speichern angelegt)
+ *   rot   Doppelstart (hat in dieser Disziplin schon ein Ergebnis)
  *
- *   SUPER FAST  Disziplin bleibt nach dem Speichern markiert im
- *               Nummernfeld stehen. Enter/Tab bestätigt sie und geht
- *               zum Namen, eine Ziffer überschreibt sie und startet
- *               eine neue Suche. Namensauswahl aus der Vorschlagsliste
- *               springt sofort ins Ergebnisfeld.
- *
- *   S.M.A.R.T   Schnellwahl · Merken · Auto · Raten · Tab
- *               Position 1 der Schnellwahl ist vorausgewählt.
- *               Beim Tippen wird per Präfix gegen die Schnellwahl-
- *               Reihenfolge abgeglichen und direkt dorthin gesprungen
- *               (1 -> Position 1 = 1401, 12 -> Position 2 = 1269).
- *               Passt keine Zahl zur Schnellwahl, greift die normale
- *               Nummernsuche über alle aktiven Disziplinen.
- *               Der Modus schlägt vor, entscheidet aber nicht endgültig:
- *               Weiter geht es erst mit Enter/Tab oder bei Volltreffer.
- *
- * Tab und Enter sind in allen Modi gleichwertig.
+ * Autovervollständigung: Wer in der gewählten Disziplin bereits
+ * gestartet ist, erscheint nicht mehr in der Vorschlagsliste.
  * ===================================================================== */
 'use strict';
 
@@ -41,8 +29,7 @@
 
   const state = {
     disziplinen: [], bloecke: [], schuetzen: [], ergebnisse: [],
-    settings: {}, aktuelleDisziplin: null, editId: null, quellen: [],
-    smartVorschlag: null
+    settings: {}, aktuelleDisziplin: null, editId: null, quellen: []
   };
 
   const modus = () => {
@@ -80,10 +67,18 @@
 
   const findD = id => state.disziplinen.find(d => d.id === id) || null;
   const tasteFuer = id => (state.settings.schnellwahl || []).find(x => x.disziplinId === id)?.taste || '';
+  const schnellwahlListe = () => (state.settings.favoriten || []).map(findD).filter(Boolean);
+  const bekannterName = wert => state.schuetzen.find(s => s.nameKey === key(wert)) || null;
 
-  /* Schnellwahl in der Reihenfolge der Favoritenliste */
-  function schnellwahlListe() {
-    return (state.settings.favoriten || []).map(findD).filter(Boolean);
+  /* Wer hat in dieser Disziplin schon ein Ergebnis? */
+  function gestarteteIds(disziplinId) {
+    if (!disziplinId) return new Set();
+    return new Set(state.ergebnisse.filter(e => e.disziplinId === disziplinId).map(e => e.schuetzeId));
+  }
+
+  function vorhandenFuer(schuetzeId, disziplinId) {
+    if (!schuetzeId || !disziplinId) return null;
+    return state.ergebnisse.find(e => e.schuetzeId === schuetzeId && e.disziplinId === disziplinId) || null;
   }
 
   async function saveSetting(k, v) {
@@ -112,14 +107,29 @@
     $('warn-text').textContent = fehlend.length ? 'Quellen fehlen: ' + fehlend.map(q => q.file).join(', ') : '';
   }
 
+  /* ---------- Vorschlagsliste: Doppelstarter ausblenden ---------- */
   function renderNames() {
     const dl = $('schuetzen-datalist');
+    const diszId = $('disziplin-id').value;
+    const weg = gestarteteIds(diszId);
+
+    /* Beim Bearbeiten darf der eigene Name sichtbar bleiben */
+    let eigenerId = null;
+    if (state.editId) {
+      const e = state.ergebnisse.find(x => x.id === state.editId);
+      if (e) eigenerId = e.schuetzeId;
+    }
+
+    const offen = state.schuetzen.filter(s => !weg.has(s.id) || s.id === eigenerId);
     dl.innerHTML = '';
-    [...state.schuetzen].sort((a, b) => a.name.localeCompare(b.name, 'de')).forEach(s => {
+    offen.sort((a, b) => a.name.localeCompare(b.name, 'de')).forEach(s => {
       const o = document.createElement('option');
       o.value = s.name;
       dl.appendChild(o);
     });
+
+    const chip = $('chip-offen');
+    if (chip) chip.textContent = offen.length;
   }
 
   function badges(d) {
@@ -154,21 +164,15 @@
     });
   }
 
-  /* ---------- Nummernsuche ---------- */
   function nummernTreffer(eingabe) {
     const q = nurZiffern(eingabe);
     if (!q) return [];
     const pool = activeDisziplinen();
-    const exakt = pool.filter(d =>
-      nurZiffern(d.nr) === q || (d.nr2 && nurZiffern(d.nr2) === q));
+    const exakt = pool.filter(d => nurZiffern(d.nr) === q || (d.nr2 && nurZiffern(d.nr2) === q));
     if (exakt.length) return exakt;
-    const praefix = pool.filter(d =>
-      nurZiffern(d.nr).startsWith(q) || (d.nr2 && nurZiffern(d.nr2).startsWith(q)));
-    if (praefix.length) return praefix;
-    return [];
+    return pool.filter(d => nurZiffern(d.nr).startsWith(q) || (d.nr2 && nurZiffern(d.nr2).startsWith(q)));
   }
 
-  /* S.M.A.R.T: Präfix gegen die Schnellwahl-Reihenfolge */
   function smartTreffer(eingabe) {
     const q = nurZiffern(eingabe);
     if (!q) return [];
@@ -186,12 +190,8 @@
 
     let list;
     if (q && /^\d/.test(eingabe)) {
-      if (modus() === 'smart') {
-        list = smartTreffer(eingabe);
-        if (!list.length) list = nummernTreffer(eingabe);
-      } else {
-        list = nummernTreffer(eingabe);
-      }
+      list = (modus() === 'smart') ? smartTreffer(eingabe) : nummernTreffer(eingabe);
+      if (!list.length) list = nummernTreffer(eingabe);
       if (!list.length) list = activeDisziplinen().filter(d => d.suchtext.includes(filter));
     } else {
       list = activeDisziplinen().filter(d => !filter || d.suchtext.includes(filter));
@@ -247,6 +247,7 @@
       : 'Ringe, z. B. 542';
     document.querySelectorAll('.quick-btn,.disz-row').forEach(el =>
       el.classList.toggle('active', el.dataset.id === id));
+    renderNames();
     checkValid();
   }
 
@@ -254,12 +255,13 @@
   function fokusErgebnis() { const f = $('ergebnis-input'); f.focus(); f.select(); }
   function fokusNummer() { const f = $('disz-filter'); f.focus(); f.select(); }
 
+  /* ---------- Status: grün / gelb / rot ---------- */
   function checkValid() {
     const name = $('schuetze-input').value.trim();
     const wert = num($('ergebnis-input').value);
-    const disz = $('disziplin-id').value;
+    const diszId = $('disziplin-id').value;
     const missing = [];
-    if (!disz) missing.push('Disziplin');
+    if (!diszId) missing.push('Disziplin');
     if (!name) missing.push('Name');
     if (!Number.isFinite(wert)) missing.push('Ergebnis');
 
@@ -268,17 +270,30 @@
       ? 'Pflicht: ' + missing.join(' + ')
       : 'Bereit – Tab oder Enter speichert.';
     $('pflicht-hinweis').classList.toggle('ok', missing.length === 0);
-    $('disziplin-anzeige').classList.toggle('incomplete', !disz);
+    $('disziplin-anzeige').classList.toggle('incomplete', !diszId);
 
     const st = $('schuetze-status');
-    if (!name) { st.textContent = ''; st.className = 'status'; }
-    else if (state.schuetzen.some(s => s.nameKey === key(name))) { st.textContent = 'bekannter Schütze'; st.className = 'status ok'; }
-    else { st.textContent = 'neu – wird beim Speichern angelegt'; st.className = 'status neu'; }
-
+    if (!name) {
+      st.textContent = '';
+      st.className = 'status';
+    } else {
+      const s = bekannterName(name);
+      const d = findD(diszId);
+      const vor = s ? vorhandenFuer(s.id, diszId) : null;
+      if (vor && !state.editId) {
+        st.textContent = `Doppelstart – bereits ${WERTUNG.formatWert(vor.wert, d?.einheit)} ${d?.einheitLabel || ''}`;
+        st.className = 'status doppelt';
+      } else if (s) {
+        st.textContent = 'im System';
+        st.className = 'status ok';
+      } else {
+        st.textContent = 'nicht im System – wird angelegt';
+        st.className = 'status neu';
+      }
+    }
     return missing.length === 0;
   }
 
-  /* ---------- Nach dem Speichern: je Modus unterschiedlich ---------- */
   function naechsterDurchgang() {
     state.editId = null;
     $('edit-hinweis').classList.add('hidden');
@@ -292,22 +307,17 @@
     const m = modus();
 
     if (m === 'superfast' && state.aktuelleDisziplin) {
-      /* Disziplin bleibt markiert im Nummernfeld stehen */
       const d = state.aktuelleDisziplin;
       $('disz-filter').value = d.nr.replace(/[.\s]/g, '');
-      renderDiszListe();
-      checkValid();
-      fokusNummer();
+      renderDiszListe(); renderNames(); checkValid(); fokusNummer();
       return;
     }
 
     if (m === 'smart') {
-      /* Zurück zur Vorauswahl: Position 1 der Schnellwahl */
       const sw = schnellwahlListe();
       $('disz-filter').value = '';
       if (sw.length) {
         selectDisziplin(sw[0].id);
-        state.smartVorschlag = sw[0].id;
         $('disz-filter').value = sw[0].nr.replace(/[.\s]/g, '');
       } else {
         state.aktuelleDisziplin = null;
@@ -315,22 +325,17 @@
         $('disziplin-text').textContent = '– bitte wählen –';
         $('disziplin-anzeige').classList.add('incomplete');
       }
-      renderDiszListe();
-      checkValid();
-      fokusNummer();
+      renderDiszListe(); renderNames(); checkValid(); fokusNummer();
       return;
     }
 
-    /* Standard: alles leeren */
     state.aktuelleDisziplin = null;
     $('disziplin-id').value = '';
     $('disziplin-text').textContent = '– bitte wählen –';
     $('disziplin-anzeige').classList.add('incomplete');
     $('disz-filter').value = '';
     document.querySelectorAll('.quick-btn,.disz-row').forEach(el => el.classList.remove('active'));
-    renderDiszListe();
-    checkValid();
-    fokusNummer();
+    renderDiszListe(); renderNames(); checkValid(); fokusNummer();
   }
 
   function resetForm() {
@@ -346,9 +351,7 @@
     $('disziplin-anzeige').classList.add('incomplete');
     $('disz-filter').value = '';
     document.querySelectorAll('.quick-btn,.disz-row').forEach(el => el.classList.remove('active'));
-    renderDiszListe();
-    checkValid();
-    fokusNummer();
+    renderDiszListe(); renderNames(); checkValid(); fokusNummer();
   }
 
   async function speichern() {
@@ -373,7 +376,8 @@
       } else {
         const vorhanden = await DB.findErgebnis(r.schuetze.id, d.id);
         if (vorhanden) {
-          const overwrite = confirm(`${r.schuetze.name} hat diese Disziplin bereits.\n\nOK = überschreiben\nAbbrechen = zusätzlichen Versuch speichern`);
+          const overwrite = confirm(
+            `Doppelstart: ${r.schuetze.name} hat in ${d.nr} bereits ${WERTUNG.formatWert(vorhanden.wert, d.einheit)} ${d.einheitLabel}.\n\nOK = überschreiben\nAbbrechen = zusätzlichen Versuch speichern`);
           if (overwrite) { rec.id = vorhanden.id; await DB.put('ergebnisse', rec); }
           else await DB.add('ergebnisse', rec);
         } else {
@@ -395,8 +399,7 @@
     if (!e) return;
     if (!confirm(`Eintrag löschen?\n${e.schuetzeName} · ${findD(e.disziplinId)?.nr || ''}`)) return;
     await DB.delete('ergebnisse', id);
-    await loadData();
-    renderAll();
+    await loadData(); renderAll();
     toast('Eintrag gelöscht.');
   }
 
@@ -412,8 +415,8 @@
     $('schuetze-input').value = e.schuetzeName;
     $('ergebnis-input').value = String(e.wert).replace('.', ',');
     $('info-input').value = e.info || '';
-    checkValid();
-    fokusErgebnis();
+    renderNames();
+    checkValid(); fokusErgebnis();
   }
 
   function fillSelects() {
@@ -502,7 +505,6 @@
     });
   }
 
-  /* ---------- Eingabemodus im Menü ---------- */
   function renderEingabemodus() {
     const box = $('eingabemodus-liste');
     if (!box) return;
@@ -511,7 +513,7 @@
       { id: 'standard', name: 'Standard',
         text: 'Nummer tippen, dann Name, dann Ergebnis. Nach dem Speichern wird alles geleert und der Fokus geht zurück auf das Nummernfeld.' },
       { id: 'superfast', name: 'Super Fast',
-        text: 'Die Disziplin bleibt nach dem Speichern markiert im Nummernfeld stehen. Enter oder Tab bestätigt sie und geht zum Namen, eine Ziffer überschreibt sie und startet eine neue Suche. Ein Name aus der Vorschlagsliste springt sofort ins Ergebnisfeld.' },
+        text: 'Die Disziplin bleibt nach dem Speichern markiert im Nummernfeld stehen. Enter oder Tab bestätigt sie und geht zum Namen, eine Ziffer überschreibt sie und startet eine neue Suche. Ein bekannter Name springt sofort ins Ergebnisfeld.' },
       { id: 'smart', name: 'S.M.A.R.T',
         text: 'Schnellwahl · Merken · Auto · Raten · Tab. Position 1 der Schnellwahl ist vorausgewählt. Beim Tippen wird per Präfix gegen die Schnellwahl-Reihenfolge abgeglichen: 1 nimmt Position 1, 12 springt auf Position 2. Passt keine Zahl zur Schnellwahl, wird in allen aktiven Disziplinen gesucht. Weiter geht es mit Enter, Tab oder bei einem Volltreffer.' }
     ];
@@ -520,7 +522,6 @@
         <input type="radio" name="eingabemodus" value="${t.id}" ${aktuell === t.id ? 'checked' : ''}>
         <span><b>${esc(t.name)}</b><br><small>${esc(t.text)}</small></span>
       </label>`).join('');
-
     box.querySelectorAll('input[name="eingabemodus"]').forEach(r => r.onchange = async ev => {
       if (!ev.target.checked) return;
       await saveSetting('eingabemodus', ev.target.value);
@@ -695,30 +696,22 @@
    * WORKFLOW
    * ===================================================================== */
 
-  function nummerEingabe(ev) {
+  function nummerEingabe() {
     const feld = $('disz-filter');
     const eingabe = feld.value.trim();
     renderDiszListe();
     if (!eingabe) return;
     if (!/^[\d.\s]+$/.test(eingabe)) return;
 
-    const m = modus();
-
-    /* S.M.A.R.T: Vorschlag aus der Schnellwahl anzeigen, nicht weiterspringen */
-    if (m === 'smart') {
+    if (modus() === 'smart') {
       const sw = smartTreffer(eingabe);
       const kandidat = sw.length ? sw[0] : (nummernTreffer(eingabe)[0] || null);
-      if (kandidat) {
-        selectDisziplin(kandidat.id);
-        state.smartVorschlag = kandidat.id;
-      }
-      /* Weiter erst bei Enter/Tab oder wenn die Nummer vollständig passt */
+      if (kandidat) selectDisziplin(kandidat.id);
       const voll = sw.length === 1 && nurZiffern(sw[0].nr) === nurZiffern(eingabe);
       if (voll) { feld.value = ''; renderDiszListe(); fokusName(); }
       return;
     }
 
-    /* Standard und Super Fast: bei eindeutigem Treffer sofort weiter */
     const treffer = nummernTreffer(eingabe);
     if (treffer.length === 1) {
       selectDisziplin(treffer[0].id);
@@ -731,12 +724,10 @@
   function nummerWeiter() {
     const feld = $('disz-filter');
     const eingabe = feld.value.trim();
-    const m = modus();
 
-    /* Leeres Feld: bestehende Auswahl bestätigen */
     if (!eingabe) {
       if (state.aktuelleDisziplin) { fokusName(); return; }
-      if (m === 'smart') {
+      if (modus() === 'smart') {
         const sw = schnellwahlListe();
         if (sw.length) { selectDisziplin(sw[0].id); feld.value=''; renderDiszListe(); fokusName(); return; }
       }
@@ -744,43 +735,44 @@
       return;
     }
 
-    /* S.M.A.R.T: aktuellen Vorschlag bestätigen */
-    if (m === 'smart' && state.aktuelleDisziplin) {
-      feld.value = '';
-      renderDiszListe();
-      fokusName();
-      return;
+    if (modus() === 'smart' && state.aktuelleDisziplin) {
+      feld.value = ''; renderDiszListe(); fokusName(); return;
     }
 
     const treffer = nummernTreffer(eingabe);
     if (treffer.length >= 1) {
       selectDisziplin(treffer[0].id);
       if (treffer.length > 1) toast(`${treffer.length} Treffer – ${treffer[0].nr} gewählt. Pfeil runter zum Wechseln.`);
-      feld.value = '';
-      renderDiszListe();
-      fokusName();
-      return;
+      feld.value = ''; renderDiszListe(); fokusName(); return;
     }
 
     const q = eingabe.toLowerCase();
     const text = activeDisziplinen().filter(d => d.suchtext.includes(q));
     if (text.length) {
       selectDisziplin(text[0].id);
-      feld.value = '';
-      renderDiszListe();
-      fokusName();
-      return;
+      feld.value = ''; renderDiszListe(); fokusName(); return;
     }
     toast('Keine Disziplin gefunden: ' + eingabe);
+  }
+
+  /* Name: bekannt -> sofort weiter, kein zweites Enter nötig */
+  function nameEingabe() {
+    checkValid();
+    const wert = $('schuetze-input').value.trim();
+    if (!wert) return;
+    if (!$('disziplin-id').value) return;
+    if (bekannterName(wert)) fokusErgebnis();
   }
 
   function nameWeiter() {
     const f = $('schuetze-input');
     const wert = f.value.trim();
     if (!wert) { toast('Bitte Namen eingeben.'); return; }
+
     const known = state.schuetzen.filter(s => s.name.toLowerCase().startsWith(wert.toLowerCase()));
     if (known.length === 1 && known[0].name.toLowerCase() !== wert.toLowerCase()) f.value = known[0].name;
     checkValid();
+
     if (!$('disziplin-id').value) { toast('Bitte zuerst eine Disziplin wählen.'); fokusNummer(); return; }
     fokusErgebnis();
   }
@@ -788,22 +780,6 @@
   function ergebnisWeiter() {
     if (checkValid()) speichern();
     else toast('Pflichtfelder fehlen.');
-  }
-
-  /* Namensauswahl aus der Datalist: sofort weiter, kein zweites Enter */
-  function nameAuswahl(ev) {
-    checkValid();
-    const typ = ev?.inputType || '';
-    const wert = $('schuetze-input').value.trim();
-    if (!wert) return;
-
-    /* Auswahl aus der Vorschlagsliste erkennbar an diesen inputTypes */
-    const ausListe = ['insertReplacementText', 'insertFromPaste', 'insertText'].includes(typ);
-    const bekannt = state.schuetzen.some(s => s.name.toLowerCase() === wert.toLowerCase());
-
-    if (ausListe && bekannt && $('disziplin-id').value) {
-      fokusErgebnis();
-    }
   }
 
   function setupEvents() {
@@ -828,7 +804,8 @@
     });
 
     $('disz-filter').addEventListener('input', nummerEingabe);
-    $('schuetze-input').addEventListener('input', nameAuswahl);
+    $('schuetze-input').addEventListener('input', nameEingabe);
+    $('schuetze-input').addEventListener('change', nameEingabe);
     $('ergebnis-input').addEventListener('input', checkValid);
 
     $('btn-schuetze-clear').onclick = () => { $('schuetze-input').value = ''; checkValid(); fokusName(); };
@@ -903,7 +880,6 @@
       toast(r.meldung);
     });
 
-    /* --- Tastatur --- */
     document.addEventListener('keydown', e => {
       const aktiv = document.activeElement;
       const id = aktiv?.id || '';
@@ -934,8 +910,7 @@
           e.preventDefault();
           selectDisziplin(erste.dataset.id);
           $('disz-filter').value = '';
-          renderDiszListe();
-          fokusName();
+          renderDiszListe(); fokusName();
         }
         return;
       }

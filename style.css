@@ -1,52 +1,140 @@
 /* =====================================================================
  * style.css – VM-Auswertung
- * Zwei Ansichtsmodi mit gemeinsamem Rahmen:
- *   body.theme-dark   dunkle Inhaltsfläche, dunkle Karten
- *   body.theme-light  helle Inhaltsfläche, weiße Karten
- * Rahmen bleibt gleich: schwarze Kopfzeile mit Gold-Linie, Kreis-Logo,
- * Titel + Vereinsname, Tab-Leiste unten.
- * Zusätzlich: body.pc-mode (kompakt) / body.touch-mode (groß).
+ * ---------------------------------------------------------------------
+ * Zwei Ansichtsmodi, sauber getrennt:
+ *   body.theme-dark   komplett dunkel
+ *   body.theme-light  komplett hell
+ * Gemeinsame Struktur: Kopfzeile mit Gold-Linie, Kreis-Logo,
+ * Titel + Vereinsname, Tab-Leiste unten. Farben wechseln mit dem Theme.
+ *
+ * Eingabemodi: body.pc-mode (kompakt) / body.touch-mode (groß).
+ *
+ * Schützen-Status: grün = im System, gelb = nicht im System,
+ *                  rot = Doppelstart.
  * Vollständige Datei, keine Nachträge nötig.
  * ===================================================================== */
 
+/* ---------- 1) Gemeinsame Maße und Akzente ---------- */
 :root {
-  --kopf-bg:#08090b; --kopf-text:#f2f4f7; --kopf-text-2:#8b93a1;
-  --gold:#e0a92e; --gold-hell:#f0c257;
-  --gruen:#1f9d55; --rot:#d94a45;
-  --kopf-hoehe:58px; --tab-hoehe:64px; --feld:46px;
-  --radius:12px; --radius-klein:8px;
+  --gold:#e0a92e;
+  --gold-hell:#f0c257;
+  --gruen:#1f9d55;
+  --gelb:#e0a92e;
+  --rot:#d94a45;
+  --kopf-hoehe:58px;
+  --tab-hoehe:64px;
+  --feld:46px;
+  --radius:12px;
+  --radius-klein:8px;
 }
 
+/* ---------- 2) DARK ---------- */
 body.theme-dark {
-  --bg:#0b0c0e; --flaeche:#14161a; --flaeche-2:#191c21; --flaeche-hover:#1f232a;
-  --linie:#262b33; --linie-2:#1e2229;
-  --text:#f2f4f7; --text-2:#9aa3af; --text-3:#6b7280;
-  --feld-bg:#14161a; --feld-linie:#2b313a;
-  --pill-aktiv-bg:#f2f4f7; --pill-aktiv-tx:#14171a;
-  --btn-sek-bg:#14161a; --btn-sek-tx:#f2f4f7;
-  --btn-pri-bg:#f2f4f7; --btn-pri-tx:#14171a;
-  --badge-bg:#1f232a; --badge-tx:#9aa3af; --badge-linie:#2b313a;
-  --status-rot-bg:#2a1a1a; --status-rot-tx:#f0a5a2;
-  --status-grn-bg:#16281c; --status-grn-tx:#8fd6a8;
-  --tab-bg:#08090b; --tab-text:#6b7280;
+  --kopf-bg:#08090b;
+  --kopf-text:#f2f4f7;
+  --kopf-text-2:#8b93a1;
+  --kopf-linie:#2b313a;
+  --kopf-hover:#191c21;
+  --tab-bg:#08090b;
+  --tab-text:#6b7280;
+  --tab-aktiv:#f0c257;
+
+  --bg:#0b0c0e;
+  --flaeche:#14161a;
+  --flaeche-2:#191c21;
+  --flaeche-hover:#1f232a;
+  --linie:#262b33;
+  --linie-2:#1e2229;
+  --text:#f2f4f7;
+  --text-2:#9aa3af;
+  --text-3:#6b7280;
+
+  --feld-bg:#14161a;
+  --feld-linie:#2b313a;
+
+  --aktiv-bg:#f2f4f7;
+  --aktiv-tx:#14171a;
+
+  --btn-sek-bg:#14161a;
+  --btn-sek-tx:#f2f4f7;
+  --btn-pri-bg:#f2f4f7;
+  --btn-pri-tx:#14171a;
+
+  --badge-bg:#1f232a;
+  --badge-tx:#9aa3af;
+  --badge-linie:#2b313a;
+
+  --status-rot-bg:#2a1a1a;
+  --status-rot-tx:#f0a5a2;
+  --status-grn-bg:#16281c;
+  --status-grn-tx:#8fd6a8;
+
+  /* Statusfarben im Text: auf dunklem Grund heller */
+  --st-gruen:#4ade80;
+  --st-gelb:#f0c257;
+  --st-rot:#ff7b76;
+
+  --thead-bg:#191c21;
+  --thead-tx:#9aa3af;
+
   --schatten:0 18px 50px rgba(0,0,0,.6);
+  --overlay:rgba(0,0,0,.62);
 }
 
+/* ---------- 3) LIGHT ---------- */
 body.theme-light {
-  --bg:#eceee9; --flaeche:#ffffff; --flaeche-2:#f6f7f3; --flaeche-hover:#f1f2ee;
-  --linie:#dcded7; --linie-2:#e8eae4;
-  --text:#14171a; --text-2:#5c6470; --text-3:#8b93a1;
-  --feld-bg:#ffffff; --feld-linie:#d3d6cf;
-  --pill-aktiv-bg:#14171a; --pill-aktiv-tx:#ffffff;
-  --btn-sek-bg:#ffffff; --btn-sek-tx:#14171a;
-  --btn-pri-bg:#14171a; --btn-pri-tx:#ffffff;
-  --badge-bg:#f1f2ee; --badge-tx:#5c6470; --badge-linie:#dcded7;
-  --status-rot-bg:#fbeceb; --status-rot-tx:#8f2b28;
-  --status-grn-bg:#eaf6ee; --status-grn-tx:#16653a;
-  --tab-bg:#ffffff; --tab-text:#8b93a1;
+  --kopf-bg:#ffffff;
+  --kopf-text:#14171a;
+  --kopf-text-2:#5c6470;
+  --kopf-linie:#dcded7;
+  --kopf-hover:#f1f2ee;
+  --tab-bg:#ffffff;
+  --tab-text:#8b93a1;
+  --tab-aktiv:#14171a;
+
+  --bg:#eceee9;
+  --flaeche:#ffffff;
+  --flaeche-2:#f6f7f3;
+  --flaeche-hover:#f1f2ee;
+  --linie:#dcded7;
+  --linie-2:#e8eae4;
+  --text:#14171a;
+  --text-2:#5c6470;
+  --text-3:#8b93a1;
+
+  --feld-bg:#ffffff;
+  --feld-linie:#d3d6cf;
+
+  --aktiv-bg:#14171a;
+  --aktiv-tx:#ffffff;
+
+  --btn-sek-bg:#ffffff;
+  --btn-sek-tx:#14171a;
+  --btn-pri-bg:#14171a;
+  --btn-pri-tx:#ffffff;
+
+  --badge-bg:#f1f2ee;
+  --badge-tx:#5c6470;
+  --badge-linie:#dcded7;
+
+  --status-rot-bg:#fbeceb;
+  --status-rot-tx:#8f2b28;
+  --status-grn-bg:#eaf6ee;
+  --status-grn-tx:#16653a;
+
+  /* Statusfarben im Text: auf hellem Grund dunkler */
+  --st-gruen:#15803d;
+  --st-gelb:#a16207;
+  --st-rot:#b91c1c;
+
+  --thead-bg:#14171a;
+  --thead-tx:#ffffff;
+
   --schatten:0 18px 50px rgba(16,24,40,.18);
+  --overlay:rgba(20,23,26,.45);
 }
 
+/* ---------- 4) Basis ---------- */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{
@@ -69,12 +157,14 @@ kbd{
 *::-webkit-scrollbar{width:10px;height:10px}
 *::-webkit-scrollbar-thumb{background:rgba(128,128,128,.45);border-radius:8px;border:2px solid transparent;background-clip:content-box}
 
+/* ---------- 5) Boot ---------- */
 .boot{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;text-align:center;background:var(--kopf-bg);color:var(--kopf-text)}
-.boot-icon{font-size:54px;animation:puls 1.6s ease-in-out infinite}
+.boot-icon{font-size:54px;color:var(--gold);animation:puls 1.6s ease-in-out infinite}
 .boot h1{font-size:21px;margin:10px 0 6px;letter-spacing:.3px}
 .boot p{color:var(--kopf-text-2);font-size:14px}
 @keyframes puls{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.1);opacity:1}}
 
+/* ---------- 6) Warnbanner ---------- */
 .warn{
   flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:8px 18px;
   background:var(--status-rot-bg);border-bottom:1px solid var(--linie);
@@ -82,6 +172,7 @@ kbd{
 }
 .warn button{margin-left:auto;border:1px solid currentColor;border-radius:999px;padding:3px 12px;font-size:12.5px;color:inherit}
 
+/* ---------- 7) Kopfzeile ---------- */
 header{
   flex:0 0 auto;min-height:var(--kopf-hoehe);display:flex;align-items:center;
   justify-content:space-between;gap:14px;padding:8px 18px;
@@ -94,15 +185,17 @@ header{
 .brand-text small{color:var(--kopf-text-2);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
 .brand b{background:var(--gold);color:#14171a;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:800;letter-spacing:.8px;flex:0 0 auto}
 nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-nav button{border:1px solid #2b313a;border-radius:999px;padding:6px 13px;color:var(--kopf-text-2);font-size:13px;transition:background .14s,color .14s,border-color .14s}
-nav button:hover{background:#191c21;color:var(--kopf-text)}
+nav button{border:1px solid var(--kopf-linie);border-radius:999px;padding:6px 13px;color:var(--kopf-text-2);font-size:13px;transition:background .14s,color .14s,border-color .14s}
+nav button:hover{background:var(--kopf-hover);color:var(--kopf-text)}
 nav button.active{background:var(--gold);border-color:var(--gold);color:#14171a;font-weight:700}
 #btn-theme{font-size:15px;padding:6px 11px}
 
+/* ---------- 8) Zähler-Chips ---------- */
 .chips{flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap;padding:9px 18px;background:var(--bg);border-bottom:1px solid var(--linie-2)}
 .chips span{background:var(--flaeche);border:1px solid var(--linie);border-radius:999px;padding:4px 13px;font-size:12.5px;color:var(--text-2);white-space:nowrap}
 .chips b{color:var(--gold);font-variant-numeric:tabular-nums}
 
+/* ---------- 9) Layout ---------- */
 .layout{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(300px,34%) 1fr}
 .layout>*{min-width:0;min-height:0}
 
@@ -114,7 +207,7 @@ input,select{height:var(--feld);padding:0 13px;background:var(--feld-bg);border:
 input::placeholder{color:var(--text-3)}
 input:focus,select:focus{outline:none;border-color:var(--gold)}
 input[type="file"]{height:auto;padding:8px;font-size:13px}
-input[type="checkbox"]{accent-color:var(--gold)}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--gold)}
 
 .quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
 .quick-btn{display:flex;flex-direction:column;gap:3px;padding:10px 11px;text-align:left;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius-klein);transition:background .14s,border-color .14s;min-width:0}
@@ -123,8 +216,8 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .quick-btn b{color:var(--gold);font-size:13px;font-variant-numeric:tabular-nums}
 .quick-btn span{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
 .quick-btn small{color:var(--text-3);font-size:11.5px;line-height:1.25;overflow-wrap:anywhere}
-.quick-btn.active{background:var(--pill-aktiv-bg);border-color:var(--pill-aktiv-bg);color:var(--pill-aktiv-tx)}
-.quick-btn.active b,.quick-btn.active small{color:var(--pill-aktiv-tx)}
+.quick-btn.active{background:var(--aktiv-bg);border-color:var(--aktiv-bg);color:var(--aktiv-tx)}
+.quick-btn.active b,.quick-btn.active small{color:var(--aktiv-tx)}
 .quick-btn.active kbd{background:rgba(128,128,128,.25);color:inherit}
 
 .disz-liste{max-height:36vh;overflow-y:auto;border:1px solid var(--linie);border-radius:var(--radius-klein);background:var(--flaeche)}
@@ -133,12 +226,12 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .disz-row:hover{background:var(--flaeche-hover)}
 .disz-row b{color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
 .disz-row span{color:var(--text-2);overflow-wrap:anywhere}
-.disz-row.active{background:var(--pill-aktiv-bg)}
-.disz-row.active b,.disz-row.active span{color:var(--pill-aktiv-tx)}
+.disz-row.active{background:var(--aktiv-bg)}
+.disz-row.active b,.disz-row.active span{color:var(--aktiv-tx)}
 
 .badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 .badge-item{font-size:10.5px;font-weight:700;letter-spacing:.3px;padding:2px 7px;border-radius:5px;background:var(--badge-bg);color:var(--badge-tx);border:1px solid var(--badge-linie);white-space:nowrap}
-.badge-item.verband{background:var(--pill-aktiv-bg);color:var(--pill-aktiv-tx);border-color:var(--pill-aktiv-bg)}
+.badge-item.verband{background:var(--aktiv-bg);color:var(--aktiv-tx);border-color:var(--aktiv-bg)}
 .badge-item.wbk-gruen{background:var(--gruen);color:#fff;border-color:var(--gruen)}
 .badge-item.wbk-gelb{background:var(--gold);color:#14171a;border-color:var(--gold)}
 .badge-item.wbk-beide{background:linear-gradient(90deg,var(--gruen) 50%,var(--gold) 50%);color:#fff;border-color:transparent}
@@ -163,9 +256,15 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .result-row input{flex:1 1 180px;min-width:0;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .result-row select{flex:0 0 132px;background:var(--flaeche-2);color:var(--text-2)}
 .result-row input[readonly]{background:var(--flaeche-2)}
-.status{font-size:12.5px;min-height:17px;color:var(--text-2)}
-.status.ok{color:var(--gruen);font-weight:600}
-.status.neu{color:var(--gold);font-weight:600}
+
+/* ---------- Schützen-Status: grün / gelb / rot ---------- */
+.status{font-size:13px;min-height:19px;color:var(--text-2);font-weight:600}
+.status.ok{color:var(--st-gruen)}
+.status.neu{color:var(--st-gelb)}
+.status.doppelt{color:var(--st-rot);font-weight:700}
+.status.ok::before{content:'\25CF  '}
+.status.neu::before{content:'\25CF  '}
+.status.doppelt::before{content:'\26A0  '}
 
 .discipline{display:flex;gap:9px;flex-wrap:wrap;align-items:baseline;padding:12px 14px;background:var(--flaeche-2);border:1px solid var(--linie);border-left:4px solid var(--gold);border-radius:var(--radius-klein)}
 .discipline span{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--text-3)}
@@ -194,13 +293,13 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .toasts{position:fixed;right:16px;bottom:calc(var(--tab-hoehe) + 14px);z-index:1200;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}
 .toast{padding:12px 15px;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-left:3px solid var(--gold);border-radius:var(--radius-klein);box-shadow:var(--schatten);font-size:13.5px}
 
-.modal{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(0,0,0,.62)}
+.modal{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--overlay)}
 .modal-box{display:flex;flex-direction:column;width:100%;max-width:700px;max-height:88vh;background:var(--bg);border:1px solid var(--linie);border-radius:var(--radius);overflow:hidden;box-shadow:var(--schatten)}
 .modal-box.big{max-width:1060px}
 .modal-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;background:var(--kopf-bg);color:var(--kopf-text);border-bottom:2px solid var(--gold)}
 .modal-head h2{font-size:16.5px}
-.modal-head button{width:32px;height:32px;border:1px solid #2b313a;border-radius:8px;color:var(--kopf-text-2);flex:0 0 auto}
-.modal-head button:hover{background:#191c21;color:var(--kopf-text)}
+.modal-head button{width:32px;height:32px;border:1px solid var(--kopf-linie);border-radius:8px;color:var(--kopf-text-2);flex:0 0 auto}
+.modal-head button:hover{background:var(--kopf-hover);color:var(--kopf-text)}
 .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:18px}
 .modal-body h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--text-3);margin:18px 0 8px}
 .modal-body h3:first-child{margin-top:0}
@@ -214,7 +313,7 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .tab{flex:1 1 auto;border:0!important;border-radius:0!important;border-right:1px solid var(--linie)!important;padding:10px 14px!important;background:transparent!important;color:var(--text-2)!important;font-size:13px;font-weight:600}
 .tab:last-child{border-right:0!important}
 .tab:hover{background:var(--flaeche-hover)!important}
-.tab.active{background:var(--pill-aktiv-bg)!important;color:var(--pill-aktiv-tx)!important}
+.tab.active{background:var(--aktiv-bg)!important;color:var(--aktiv-tx)!important}
 .tab-panel{display:none}
 .tab-panel.active{display:block}
 
@@ -223,6 +322,7 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .check-row:hover,.key-row:hover{background:var(--flaeche-hover)}
 .check-row input{width:18px;height:18px;flex:0 0 auto}
 .check-row span,.key-row span{min-width:0;overflow-wrap:anywhere}
+.check-row small{color:var(--text-3);font-size:12px;line-height:1.4;display:inline-block;margin-top:3px}
 .settings-list{max-height:340px;overflow-y:auto;padding:5px;border:1px solid var(--linie);border-radius:var(--radius-klein)}
 .key-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:7px}
 .key-row select{flex:1 1 auto;min-width:0;height:38px}
@@ -243,7 +343,7 @@ pre{padding:13px;background:var(--flaeche-2);color:var(--text-2);border:1px soli
 
 .rank-card{background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
 .rank-card h3{display:flex;align-items:center;gap:9px;flex-wrap:wrap;row-gap:5px;margin:0;padding:13px 15px;background:var(--flaeche-2);border-bottom:1px solid var(--linie);font-size:15.5px;text-transform:none;letter-spacing:0;color:var(--text)}
-.rank-card h3 span{background:var(--pill-aktiv-bg);color:var(--pill-aktiv-tx);border-radius:6px;padding:3px 9px;font-size:13px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.rank-card h3 span{background:var(--aktiv-bg);color:var(--aktiv-tx);border-radius:6px;padding:3px 9px;font-size:13px;font-variant-numeric:tabular-nums;flex:0 0 auto}
 .rank-card h3 small{font-weight:400;color:var(--text-2);font-size:12.5px}
 .rank-card>p{padding:8px 15px 0;color:var(--text-2)}
 .rank-card table{display:block;overflow-x:auto;width:100%;border-collapse:collapse}
@@ -257,7 +357,7 @@ td{overflow-wrap:anywhere}
 .podium-3{background:rgba(180,120,60,.14)}
 
 .data-table{min-width:640px;background:var(--flaeche);color:var(--text);border-radius:var(--radius-klein);overflow:hidden}
-.data-table th{background:var(--kopf-bg);color:var(--kopf-text)}
+.data-table th{background:var(--thead-bg);color:var(--thead-tx)}
 .data-table td:last-child{white-space:nowrap}
 .data-table button{border:1px solid var(--linie);background:var(--flaeche-2);color:var(--text);border-radius:6px;padding:3px 8px}
 #modal-ergebnisse .modal-body{overflow-x:auto}
@@ -266,8 +366,7 @@ td{overflow-wrap:anywhere}
 .bottom-nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tab-text);font-size:11.5px;border-top:2px solid transparent;transition:color .14s,border-color .14s}
 .bottom-nav button i{font-style:normal;font-size:19px;line-height:1}
 .bottom-nav button:hover{color:var(--text-2)}
-.bottom-nav button.active{color:var(--gold);border-top-color:var(--gold);font-weight:700}
-body.theme-light .bottom-nav button.active{color:#14171a}
+.bottom-nav button.active{color:var(--tab-aktiv);border-top-color:var(--gold);font-weight:700}
 
 body.touch-mode{--feld:58px;--tab-hoehe:76px;font-size:16.5px}
 body.touch-mode nav button{padding:10px 16px;font-size:14.5px}
@@ -279,6 +378,7 @@ body.touch-mode .save{min-height:76px;font-size:20px}
 body.touch-mode .actions button{min-height:58px}
 body.touch-mode .check-row input{width:24px;height:24px}
 body.touch-mode .tab{padding:14px!important;font-size:14.5px}
+body.touch-mode .status{font-size:14.5px}
 body.touch-mode .bottom-nav button{font-size:12.5px}
 body.touch-mode .bottom-nav button i{font-size:23px}
 body.touch-mode .last-list li{grid-template-columns:minmax(0,1fr) auto;row-gap:5px}

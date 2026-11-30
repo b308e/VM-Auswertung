@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="pc-mode">
+<body class="pc-mode theme-dark">
 
   <!-- ================= BOOT ================= -->
   <div id="boot" class="boot">
@@ -37,6 +37,7 @@
       <b id="modus-label">PC</b>
     </div>
     <nav>
+      <button type="button" id="btn-theme" title="Ansicht wechseln (Dark / Light)">☀</button>
       <button type="button" id="btn-pc" class="active">PC</button>
       <button type="button" id="btn-touch">Touch</button>
       <button type="button" id="btn-ergebnisse">Ergebnisse</button>
@@ -176,7 +177,7 @@
 
         <div id="tab-wertung" class="tab-panel">
           <h3>Wertungsrichtung</h3>
-          <p class="hint">Standard: höchste Zahl gewinnt. Steel Challenge: niedrigste Zeit gewinnt (SC 4.01).</p>
+          <p class="hint">Standard: höchste Zahl gewinnt. Steel Challenge: niedrigste Zeit gewinnt.</p>
           <div id="wertung-liste" class="settings-list"></div>
         </div>
 
@@ -300,7 +301,7 @@
           <input id="schuetzen-search" type="text" placeholder="Suchen…" autocomplete="off">
           <button type="button" id="btn-schuetze-neu">Neu</button>
         </div>
-        <p class="hint">CSV-Import: eine Namensspalte, eine Zeile pro Schütze. Kopfzeile „Name“ wird übersprungen.</p>
+        <p class="hint">CSV-Import: eine Namensspalte, eine Zeile pro Schütze. Kopfzeile „Name" wird übersprungen.</p>
         <div class="toolbar">
           <input id="csv-import" type="file" accept=".csv,.txt">
           <button type="button" id="btn-csv-import">CSV importieren</button>
@@ -319,14 +320,41 @@
     <button type="button" data-go="modal-export"><i>🖨</i><span>Nachweise</span></button>
   </nav>
 
-  <!-- ================= SKRIPTE (Reihenfolge wichtig) ================= -->
+  <!-- ================= SKRIPTE ================= -->
   <script src="disziplinen.js"></script>
   <script src="db.js"></script>
   <script src="musterdaten.js"></script>
   <script src="wertung-export.js"></script>
   <script src="app.js"></script>
 
-  <!-- Schließen per Delegation: funktioniert auch für später erzeugte Buttons -->
+  <!-- Theme-Umschalter: Dark / Light, Rahmen bleibt gleich -->
+  <script>
+    (() => {
+      const KEY = 'vm-theme';
+      const btn = document.getElementById('btn-theme');
+
+      function apply(theme, speichern) {
+        document.body.classList.remove('theme-dark', 'theme-light');
+        document.body.classList.add('theme-' + theme);
+        if (btn) {
+          btn.textContent = theme === 'dark' ? '☀' : '☽';
+          btn.title = theme === 'dark' ? 'Zu hellem Modus wechseln' : 'Zu dunklem Modus wechseln';
+        }
+        if (speichern) { try { localStorage.setItem(KEY, theme); } catch {} }
+      }
+
+      let start = 'dark';
+      try { start = localStorage.getItem(KEY) || 'dark'; } catch {}
+      apply(start === 'light' ? 'light' : 'dark', false);
+
+      btn?.addEventListener('click', () => {
+        const jetzt = document.body.classList.contains('theme-dark') ? 'dark' : 'light';
+        apply(jetzt === 'dark' ? 'light' : 'dark', true);
+      });
+    })();
+  </script>
+
+  <!-- Schließen per Delegation -->
   <script>
     document.addEventListener('click', e => {
       const closeBtn = e.target.closest('[data-close]');
@@ -341,7 +369,7 @@
     });
   </script>
 
-  <!-- Untere Leiste bedient die vorhandenen Kopf-Buttons -->
+  <!-- Untere Leiste bedient die Kopf-Buttons -->
   <script>
     (() => {
       const map = {

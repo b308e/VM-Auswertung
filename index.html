@@ -149,14 +149,22 @@
       </div>
       <div class="modal-body">
         <div class="tabs">
-          <button type="button" class="tab active" data-tab="tab-bloecke">Blöcke</button>
+          <button type="button" class="tab active" data-tab="tab-eingabe">Eingabe</button>
+          <button type="button" class="tab" data-tab="tab-bloecke">Blöcke</button>
           <button type="button" class="tab" data-tab="tab-favoriten">Favoriten &amp; Tasten</button>
           <button type="button" class="tab" data-tab="tab-wertung">Wertung</button>
           <button type="button" class="tab" data-tab="tab-daten">Daten</button>
           <button type="button" class="tab" data-tab="tab-diagnose">Diagnose</button>
         </div>
 
-        <div id="tab-bloecke" class="tab-panel active">
+        <!-- TAB: EINGABEMODUS -->
+        <div id="tab-eingabe" class="tab-panel active">
+          <h3>Eingabemodus</h3>
+          <p class="hint">Tab und Enter sind in allen Modi gleichwertig. Die Nummernsuche kommt ohne Punkt aus: 253 findet 2.53.</p>
+          <div id="eingabemodus-liste"></div>
+        </div>
+
+        <div id="tab-bloecke" class="tab-panel">
           <p class="hint">Nur aktivierte Blöcke erscheinen links in der Auswahl.</p>
           <div class="toolbar">
             <button type="button" id="btn-alle-bloecke-an">Alle an</button>
@@ -167,6 +175,7 @@
 
         <div id="tab-favoriten" class="tab-panel">
           <h3>Favoriten auswählen</h3>
+          <p class="hint">Die Reihenfolge dieser Liste ist im Modus S.M.A.R.T die Rangfolge der Vorschläge.</p>
           <input id="fav-filter" type="text" placeholder="Disziplin suchen…" autocomplete="off">
           <div id="fav-disz-liste" class="settings-list"></div>
 
@@ -327,7 +336,7 @@
   <script src="wertung-export.js"></script>
   <script src="app.js"></script>
 
-  <!-- Theme-Umschalter: Dark / Light, Rahmen bleibt gleich -->
+  <!-- Theme-Umschalter -->
   <script>
     (() => {
       const KEY = 'vm-theme';
@@ -393,7 +402,7 @@
         const ziel = b.dataset.go;
         if (ziel === 'eingabe') {
           document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
-          document.getElementById('schuetze-input')?.focus();
+          document.getElementById('disz-filter')?.focus();
         } else {
           document.getElementById(map[ziel])?.click();
         }

@@ -1,10 +1,12 @@
 /* =====================================================================
- * app.js – VM-Auswertung (Handy-only)
+ * app.js – VM-Auswertung
  * ---------------------------------------------------------------------
- * Die App läuft ausschließlich im Handy-Layout.
+ * Ansichten: PC / Touch / Handy  (body.pc-mode / touch-mode / mobile-mode)
+ *   PC     zweispaltig, kompakt
+ *   Touch  zweispaltig, große Trefferflächen
+ *   Handy  einspaltig optimiert; auf dem Desktop als 420-px-Gerätespalte
  * Eingabemodi: STANDARD / SUPER FAST / S.M.A.R.T (im Menü wählbar)
- * Tab und Enter sind gleichwertig (auch die Enter-Taste der
- * Handy-Tastatur: enterkeyhint next/go).
+ * Tab und Enter sind gleichwertig (auch die Enter-Taste der Handy-Tastatur).
  *
  * Schützen-Status: grün = im System, gelb = nicht im System,
  *                  rot = Doppelstart.
@@ -24,7 +26,12 @@
   const nurZiffern = s => String(s || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
 
   const MODI = ['standard', 'superfast', 'smart'];
-  const MODUS_KURZ = { standard: 'STD', superfast: 'FAST', smart: 'SMART' };
+  const ANSICHTEN = ['pc', 'touch', 'mobile'];
+
+  const autoAnsicht = () => {
+    if (window.innerWidth <= 700) return 'mobile';
+    return matchMedia('(pointer: coarse)').matches ? 'touch' : 'pc';
+  };
 
   const state = {
     disziplinen: [], bloecke: [], schuetzen: [], ergebnisse: [],
@@ -40,6 +47,7 @@
     aktiveBloecke: state.bloecke.map(b => b.id),
     favoriten: [], schnellwahl: [], wertungOverride: {},
     eingabemodus: 'standard',
+    modus: autoAnsicht(),
     vereinsname: 'Vereinsmeisterschaft'
   });
 
@@ -83,17 +91,26 @@
     await DB.setEinstellung(k, v);
   }
 
+  /* ---------- Ansicht: PC / Touch / Handy ---------- */
+  function applyMode(mode) {
+    const m = ANSICHTEN.includes(mode) ? mode : 'pc';
+    document.body.classList.remove('pc-mode', 'touch-mode', 'mobile-mode');
+    document.body.classList.add(m + '-mode');
+    const lbl = $('modus-label');
+    if (lbl) lbl.textContent = m === 'mobile' ? 'HANDY' : m.toUpperCase();
+    $('btn-pc')?.classList.toggle('active', m === 'pc');
+    $('btn-touch')?.classList.toggle('active', m === 'touch');
+    $('btn-mobile')?.classList.toggle('active', m === 'mobile');
+    state.settings.modus = m;
+    DB.setEinstellung('modus', m);
+  }
+
   function renderHeader() {
     $('chip-schuetzen').textContent = state.schuetzen.length;
     $('chip-ergebnisse').textContent = state.ergebnisse.length;
     $('chip-disziplinen').textContent = activeDisziplinen().length;
     const bv = $('brand-verein');
     if (bv) bv.textContent = state.settings.vereinsname || 'Schützenverein';
-    const badge = $('modus-label');
-    if (badge) {
-      badge.textContent = MODUS_KURZ[modus()];
-      badge.title = 'Eingabemodus: ' + modus();
-    }
     const fehlend = state.quellen.filter(q => !q.ok);
     $('warn-banner').classList.toggle('hidden', fehlend.length === 0);
     $('warn-text').textContent = fehlend.length ? 'Quellen fehlen: ' + fehlend.map(q => q.file).join(', ') : '';
@@ -515,7 +532,6 @@
       if (!ev.target.checked) return;
       await saveSetting('eingabemodus', ev.target.value);
       toast('Eingabemodus: ' + texte.find(t => t.id === ev.target.value).name);
-      renderHeader();
       renderFavoriten();
       naechsterDurchgang();
     });
@@ -630,7 +646,7 @@
     const db = await DB.diagnose();
     const sb = SB.diagnose();
     $('diagnose-box').textContent =
-      'EINGABEMODUS: ' + modus() +
+      'ANSICHT: ' + (state.settings.modus || 'pc') + ' · EINGABEMODUS: ' + modus() +
       '\n\nQUELLEN:\n' + state.quellen.map(q => `${q.ok ? 'OK' : 'FEHLT'} ${q.file}${q.fehler ? ' – ' + q.fehler : ''}`).join('\n') +
       '\n\nTEILE:\n' + sb.jeTeil.map(t => `${t.key}: ${t.count}`).join('\n') +
       `\nGesamt: ${sb.anzahlDisziplinen}\nFehlend: ${sb.fehlend.join(', ') || 'keine'}` +
@@ -675,6 +691,7 @@
       await DB.importAll(data, { replace: true });
       state.settings = { ...defaults(), ...(await DB.getEinstellungen()) };
       await loadData();
+      applyMode(state.settings.modus || autoAnsicht());
       renderAll();
       alert('Backup importiert.');
     } catch (e) { alert('Import fehlgeschlagen: ' + e.message); }
@@ -771,6 +788,9 @@
   }
 
   function setupEvents() {
+    $('btn-pc').onclick = () => applyMode('pc');
+    $('btn-touch').onclick = () => applyMode('touch');
+    $('btn-mobile').onclick = () => applyMode('mobile');
     $('btn-einstellungen').onclick = () => openModal('modal-einstellungen');
     $('btn-auswertung').onclick = () => openModal('modal-auswertung');
     $('btn-export').onclick = () => openModal('modal-export');
@@ -934,6 +954,7 @@
       }
 
       await loadData();
+      applyMode(state.settings.modus || autoAnsicht());
       setupEvents();
       renderAll();
 
@@ -948,5 +969,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.APP = { state, selectDisziplin, speichern, resetForm, modus };
+  window.APP = { state, selectDisziplin, speichern, resetForm, modus, applyMode };
 })();

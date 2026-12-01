@@ -20,7 +20,7 @@
  * ===================================================================== */
 'use strict';
 
-const CACHE_VERSION = 'v1.0.6';
+const CACHE_VERSION = 'v1.0.7';
 const CACHE_NAME = `vm-auswertung-${CACHE_VERSION}`;
 
 /* App-Hülle – muss vollständig vorhanden sein, sonst kein Offline-Start */

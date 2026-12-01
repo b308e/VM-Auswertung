@@ -1,16 +1,21 @@
 /* =====================================================================
  * app.js – VM-Auswertung
  * ---------------------------------------------------------------------
- * Ansichten: PC / Touch / Handy  (body.pc-mode / touch-mode / mobile-mode)
- *   PC     zweispaltig, kompakt
- *   Touch  zweispaltig, große Trefferflächen
- *   Handy  einspaltig optimiert; auf dem Desktop als 420-px-Gerätespalte
- * Eingabemodi: STANDARD / SUPER FAST / S.M.A.R.T (im Menü wählbar)
- * Tab und Enter sind gleichwertig (auch die Enter-Taste der Handy-Tastatur).
+ * Ansichten: EIN Taster schaltet PC -> Touch -> Handy durch.
+ * Eingabemodi: STANDARD / SUPER FAST / S.P.E.C.I.A.L (Schlüssel: smart)
+ *   S Schnellwahl · P Präfix · E Enter · C Check · I Intelligent
+ *   A Auto · L Loop
+ *
+ * Workflow-Optimierung für Tablet/Handy:
+ *   - Info-Feld wird übersprungen (eingeklappt, per Klick erreichbar)
+ *   - Ganze Zahlen (Ringe/Treffer) speichern automatisch nach der
+ *     letzten Ziffer: 3 Stellen bei Ringen, 2 bei Treffern (abschaltbar)
+ *   - Dezimalwerte (Punkte/Zeit) brauchen weiter Enter
+ *   - Tab und Enter gleichwertig, auch keyCode 13 der Soft-Tastatur
  *
  * Schützen-Status: grün = im System, gelb = nicht im System,
  *                  rot = Doppelstart.
- * Autovervollständigung blendet Doppelstarter aus.
+ * Vorschlagsliste blendet Doppelstarter aus (alle Ansichten/Modi).
  * ===================================================================== */
 'use strict';
 
@@ -27,6 +32,10 @@
 
   const MODI = ['standard', 'superfast', 'smart'];
   const ANSICHTEN = ['pc', 'touch', 'mobile'];
+  const ANSICHT_TEXT = { pc: 'PC', touch: 'Touch', mobile: 'Handy' };
+
+  /* Stellenzahl ganzer Ergebnisse je Einheit (nie vierstellig) */
+  const MAX_STELLEN = { ringe: 3, treffer: 2 };
 
   const autoAnsicht = () => {
     if (window.innerWidth <= 700) return 'mobile';
@@ -35,7 +44,8 @@
 
   const state = {
     disziplinen: [], bloecke: [], schuetzen: [], ergebnisse: [],
-    settings: {}, aktuelleDisziplin: null, editId: null, quellen: []
+    settings: {}, aktuelleDisziplin: null, editId: null, quellen: [],
+    autoTimer: null
   };
 
   const modus = () => {
@@ -43,10 +53,13 @@
     return MODI.includes(m) ? m : 'standard';
   };
 
+  const autoSaveAktiv = () => state.settings.autoSave !== false;
+
   const defaults = () => ({
     aktiveBloecke: state.bloecke.map(b => b.id),
     favoriten: [], schnellwahl: [], wertungOverride: {},
     eingabemodus: 'standard',
+    autoSave: true,
     modus: autoAnsicht(),
     vereinsname: 'Vereinsmeisterschaft'
   });
@@ -91,18 +104,26 @@
     await DB.setEinstellung(k, v);
   }
 
-  /* ---------- Ansicht: PC / Touch / Handy ---------- */
+  /* ---------- Ansicht: ein Taster schaltet durch ---------- */
   function applyMode(mode) {
     const m = ANSICHTEN.includes(mode) ? mode : 'pc';
     document.body.classList.remove('pc-mode', 'touch-mode', 'mobile-mode');
     document.body.classList.add(m + '-mode');
-    const lbl = $('modus-label');
-    if (lbl) lbl.textContent = m === 'mobile' ? 'HANDY' : m.toUpperCase();
-    $('btn-pc')?.classList.toggle('active', m === 'pc');
-    $('btn-touch')?.classList.toggle('active', m === 'touch');
-    $('btn-mobile')?.classList.toggle('active', m === 'mobile');
+    const btn = $('btn-ansicht');
+    if (btn) {
+      btn.textContent = ANSICHT_TEXT[m];
+      const next = ANSICHTEN[(ANSICHTEN.indexOf(m) + 1) % ANSICHTEN.length];
+      btn.title = 'Ansicht: ' + ANSICHT_TEXT[m] + ' – klicken für ' + ANSICHT_TEXT[next];
+    }
     state.settings.modus = m;
     DB.setEinstellung('modus', m);
+  }
+
+  function ansichtWeiterschalten() {
+    const jetzt = state.settings.modus || 'pc';
+    const next = ANSICHTEN[(ANSICHTEN.indexOf(jetzt) + 1) % ANSICHTEN.length];
+    applyMode(next);
+    toast('Ansicht: ' + ANSICHT_TEXT[next]);
   }
 
   function renderHeader() {
@@ -134,9 +155,6 @@
       o.value = s.name;
       dl.appendChild(o);
     });
-
-    const chip = $('chip-offen');
-    if (chip) chip.textContent = offen.length;
   }
 
   function badges(d) {
@@ -246,12 +264,18 @@
     $('disziplin-anzeige').classList.remove('incomplete');
     $('einheit-select').value = d.einheit;
     $('speed-helfer').classList.add('hidden');
-    $('ergebnis-input').readOnly = false;
-    $('ergebnis-input').placeholder =
+
+    const feld = $('ergebnis-input');
+    feld.readOnly = false;
+    /* Ganze Zahlen: Ziffernblock. Dezimal: Dezimaltastatur. */
+    const ganz = Object.prototype.hasOwnProperty.call(MAX_STELLEN, d.einheit);
+    feld.inputMode = ganz ? 'numeric' : 'decimal';
+    feld.placeholder =
       d.einheit === 'zeit' ? 'Gesamtzeit, z. B. 84,62'
       : d.einheit === 'punkte' ? 'Punkte, z. B. 5,16'
       : d.einheit === 'treffer' ? 'Treffer, z. B. 28'
       : 'Ringe, z. B. 542';
+
     document.querySelectorAll('.quick-btn,.disz-row').forEach(el =>
       el.classList.toggle('active', el.dataset.id === id));
     renderNames();
@@ -301,6 +325,7 @@
   }
 
   function naechsterDurchgang() {
+    clearTimeout(state.autoTimer);
     state.editId = null;
     $('edit-hinweis').classList.add('hidden');
     $('btn-speichern').innerHTML = 'Speichern <kbd>Enter</kbd>';
@@ -309,6 +334,7 @@
     $('info-input').value = '';
     $('treffer-input').value = '';
     $('zeit-input').value = '';
+    const ib = $('info-block'); if (ib) ib.open = false;
 
     const m = modus();
 
@@ -345,12 +371,14 @@
   }
 
   function resetForm() {
+    clearTimeout(state.autoTimer);
     state.editId = null;
     $('edit-hinweis').classList.add('hidden');
     $('btn-speichern').innerHTML = 'Speichern <kbd>Enter</kbd>';
     $('schuetze-input').value = '';
     $('ergebnis-input').value = '';
     $('info-input').value = '';
+    const ib = $('info-block'); if (ib) ib.open = false;
     state.aktuelleDisziplin = null;
     $('disziplin-id').value = '';
     $('disziplin-text').textContent = '– bitte wählen –';
@@ -361,6 +389,7 @@
   }
 
   async function speichern() {
+    clearTimeout(state.autoTimer);
     if (!checkValid()) return;
     const name = $('schuetze-input').value.trim();
     const d = state.aktuelleDisziplin;
@@ -421,6 +450,7 @@
     $('schuetze-input').value = e.schuetzeName;
     $('ergebnis-input').value = String(e.wert).replace('.', ',');
     $('info-input').value = e.info || '';
+    if (e.info) { const ib = $('info-block'); if (ib) ib.open = true; }
     renderNames();
     checkValid(); fokusErgebnis();
   }
@@ -520,8 +550,8 @@
         text: 'Nummer tippen, dann Name, dann Ergebnis. Nach dem Speichern wird alles geleert und der Fokus geht zurück auf das Nummernfeld.' },
       { id: 'superfast', name: 'Super Fast',
         text: 'Die Disziplin bleibt nach dem Speichern markiert im Nummernfeld stehen. Enter oder Tab bestätigt sie und geht zum Namen, eine Ziffer überschreibt sie und startet eine neue Suche. Ein bekannter Name springt sofort ins Ergebnisfeld.' },
-      { id: 'smart', name: 'S.M.A.R.T',
-        text: 'Schnellwahl · Merken · Auto · Raten · Tab. Position 1 der Schnellwahl ist vorausgewählt. Beim Tippen wird per Präfix gegen die Schnellwahl-Reihenfolge abgeglichen: 1 nimmt Position 1, 12 springt auf Position 2. Passt keine Zahl zur Schnellwahl, wird in allen aktiven Disziplinen gesucht. Weiter geht es mit Enter, Tab oder bei einem Volltreffer.' }
+      { id: 'smart', name: 'S.P.E.C.I.A.L',
+        text: 'Schnellwahl · Präfix · Enter · Check · Intelligent · Auto · Loop. Position 1 der Schnellwahl ist vorausgewählt. Beim Tippen wird per Präfix gegen die Schnellwahl-Reihenfolge abgeglichen: 1 nimmt Position 1, 12 springt auf Position 2. Passt keine Zahl zur Schnellwahl, wird in allen aktiven Disziplinen gesucht. Weiter geht es mit Enter, Tab oder bei einem Volltreffer.' }
     ];
     box.innerHTML = texte.map(t => `
       <label class="check-row">
@@ -535,6 +565,15 @@
       renderFavoriten();
       naechsterDurchgang();
     });
+
+    const as = $('auto-save');
+    if (as) {
+      as.checked = autoSaveAktiv();
+      as.onchange = async ev => {
+        await saveSetting('autoSave', ev.target.checked);
+        toast(ev.target.checked ? 'Auto-Speichern an' : 'Auto-Speichern aus');
+      };
+    }
   }
 
   function renderSettings() {
@@ -646,7 +685,9 @@
     const db = await DB.diagnose();
     const sb = SB.diagnose();
     $('diagnose-box').textContent =
-      'ANSICHT: ' + (state.settings.modus || 'pc') + ' · EINGABEMODUS: ' + modus() +
+      'ANSICHT: ' + (state.settings.modus || 'pc') +
+      ' · EINGABEMODUS: ' + modus() +
+      ' · AUTO-SPEICHERN: ' + (autoSaveAktiv() ? 'an' : 'aus') +
       '\n\nQUELLEN:\n' + state.quellen.map(q => `${q.ok ? 'OK' : 'FEHLT'} ${q.file}${q.fehler ? ' – ' + q.fehler : ''}`).join('\n') +
       '\n\nTEILE:\n' + sb.jeTeil.map(t => `${t.key}: ${t.count}`).join('\n') +
       `\nGesamt: ${sb.anzahlDisziplinen}\nFehlend: ${sb.fehlend.join(', ') || 'keine'}` +
@@ -782,15 +823,37 @@
     fokusErgebnis();
   }
 
+  /* Ergebnis: ganze Zahlen speichern automatisch nach der letzten Ziffer.
+   * Kurze Verzögerung, damit Korrekturen (Backspace) nicht zu früh speichern. */
+  function ergebnisEingabe() {
+    checkValid();
+    clearTimeout(state.autoTimer);
+
+    if (!autoSaveAktiv()) return;
+    if (state.editId) return;                       // Bearbeiten immer mit Enter
+    const d = state.aktuelleDisziplin;
+    if (!d) return;
+    const max = MAX_STELLEN[d.einheit];
+    if (!max) return;                               // Punkte/Zeit: Enter nötig
+
+    const roh = $('ergebnis-input').value.trim();
+    if (!/^\d+$/.test(roh)) return;                 // nur reine Ziffern
+    if (roh.length < max) return;                   // noch nicht vollständig
+    if (!$('schuetze-input').value.trim()) return;  // Name fehlt
+
+    state.autoTimer = setTimeout(() => {
+      if (checkValid()) speichern();
+    }, 420);
+  }
+
   function ergebnisWeiter() {
+    clearTimeout(state.autoTimer);
     if (checkValid()) speichern();
     else toast('Pflichtfelder fehlen.');
   }
 
   function setupEvents() {
-    $('btn-pc').onclick = () => applyMode('pc');
-    $('btn-touch').onclick = () => applyMode('touch');
-    $('btn-mobile').onclick = () => applyMode('mobile');
+    $('btn-ansicht').onclick = ansichtWeiterschalten;
     $('btn-einstellungen').onclick = () => openModal('modal-einstellungen');
     $('btn-auswertung').onclick = () => openModal('modal-auswertung');
     $('btn-export').onclick = () => openModal('modal-export');
@@ -812,13 +875,14 @@
     $('disz-filter').addEventListener('input', nummerEingabe);
     $('schuetze-input').addEventListener('input', nameEingabe);
     $('schuetze-input').addEventListener('change', nameEingabe);
-    $('ergebnis-input').addEventListener('input', checkValid);
+    $('ergebnis-input').addEventListener('input', ergebnisEingabe);
 
     $('btn-schuetze-clear').onclick = () => { $('schuetze-input').value = ''; checkValid(); fokusName(); };
     $('btn-speichern').onclick = speichern;
     $('btn-reset').onclick = resetForm;
     $('btn-neuer-schuetze').onclick = () => {
       $('schuetze-input').value = ''; $('ergebnis-input').value = ''; $('info-input').value = '';
+      const ib = $('info-block'); if (ib) ib.open = false;
       checkValid(); fokusName();
     };
     $('btn-letzter-loeschen').onclick = () => {
@@ -896,13 +960,13 @@
         return;
       }
 
-      /* Enter auch als keyCode 13 (Handy-Tastaturen) */
       const istEnter = e.key === 'Enter' || e.keyCode === 13;
       const istWeiter = istEnter || (e.key === 'Tab' && !e.shiftKey);
       if (istWeiter) {
         if (id === 'disz-filter') { e.preventDefault(); nummerWeiter(); return; }
         if (id === 'schuetze-input') { e.preventDefault(); nameWeiter(); return; }
         if (id === 'ergebnis-input') { e.preventDefault(); ergebnisWeiter(); return; }
+        /* Info ist optional: Enter dort speichert ebenfalls */
         if (id === 'info-input') { e.preventDefault(); ergebnisWeiter(); return; }
       }
 

@@ -26,7 +26,7 @@
     <button type="button" id="btn-warn-details">Details</button>
   </div>
 
-  <!-- ================= KOPFZEILE ================= -->
+  <!-- ================= KOPFZEILE (kompakt, einzeilig) ================= -->
   <header>
     <div class="brand">
       <span>◎</span>
@@ -34,27 +34,26 @@
         <h1>VM-Auswertung</h1>
         <small id="brand-verein">Schützenverein</small>
       </div>
-      <b id="modus-label">PC</b>
     </div>
+
+    <!-- Zähler direkt in der Kopfzeile (spart die separate Chips-Reihe) -->
+    <div class="chips">
+      <span><b id="chip-schuetzen">0</b> Schützen</span>
+      <span><b id="chip-ergebnisse">0</b> Ergebnisse</span>
+      <span><b id="chip-disziplinen">0</b> Disziplinen</span>
+    </div>
+
     <nav>
       <button type="button" id="btn-theme" title="Ansicht wechseln (Dark / Light)">☀</button>
-      <button type="button" id="btn-pc" class="active">PC</button>
-      <button type="button" id="btn-touch">Touch</button>
-      <button type="button" id="btn-mobile">Handy</button>
+      <!-- EIN Taster für PC / Touch / Handy: Text wechselt bei jedem Druck -->
+      <button type="button" id="btn-ansicht" class="active" title="Ansicht durchschalten: PC → Touch → Handy">PC</button>
       <button type="button" id="btn-ergebnisse">Ergebnisse</button>
       <button type="button" id="btn-schuetzen">Schützen</button>
       <button type="button" id="btn-auswertung">Auswertung</button>
       <button type="button" id="btn-export">Export</button>
-      <button type="button" id="btn-einstellungen">Einstellungen</button>
+      <button type="button" id="btn-einstellungen" title="Einstellungen">⚙</button>
     </nav>
   </header>
-
-  <!-- ================= ZÄHLER ================= -->
-  <div class="chips">
-    <span><b id="chip-schuetzen">0</b> Schützen</span>
-    <span><b id="chip-ergebnisse">0</b> Ergebnisse</span>
-    <span><b id="chip-disziplinen">0</b> aktive Disziplinen</span>
-  </div>
 
   <!-- ================= HAUPTBEREICH ================= -->
   <main class="layout">
@@ -103,8 +102,8 @@
 
         <label for="ergebnis-input">Ergebnis <b>*</b></label>
         <div class="result-row">
-          <input id="ergebnis-input" type="number" step="0.01" inputmode="decimal"
-                 enterkeyhint="go" placeholder="z. B. 542">
+          <input id="ergebnis-input" type="text" inputmode="numeric"
+                 autocomplete="off" enterkeyhint="go" placeholder="z. B. 542">
           <select id="einheit-select" disabled>
             <option value="ringe">Ringe</option>
             <option value="treffer">Treffer</option>
@@ -125,10 +124,13 @@
           <p id="speed-preview">Treffer und Zeit eingeben.</p>
         </div>
 
-        <label for="info-input">Info <small>(optional)</small></label>
-        <input id="info-input" type="text" enterkeyhint="go"
-               autocapitalize="off" autocorrect="off" spellcheck="false"
-               placeholder="z. B. Streicher gewertet, Serie, Bemerkung">
+        <!-- Info bleibt vorhanden, wird aber vom Workflow übersprungen -->
+        <details id="info-block" class="info-block">
+          <summary>Info <small>(optional)</small></summary>
+          <input id="info-input" type="text" enterkeyhint="done"
+                 autocapitalize="off" autocorrect="off" spellcheck="false"
+                 placeholder="z. B. Streicher gewertet, Serie, Bemerkung">
+        </details>
 
         <div id="pflicht-hinweis" class="required">Pflicht: Name + Disziplin + Ergebnis</div>
       </div>
@@ -166,8 +168,14 @@
 
         <div id="tab-eingabe" class="tab-panel active">
           <h3>Eingabemodus</h3>
-          <p class="hint">Tab und Enter sind in allen Modi gleichwertig. Die Nummernsuche kommt ohne Punkt aus: 253 findet 2.53.</p>
+          <p class="hint">Tab und Enter sind gleichwertig. Nummernsuche ohne Punkt: 253 findet 2.53. Ganze Zahlen speichern automatisch, sobald sie vollständig sind.</p>
           <div id="eingabemodus-liste"></div>
+
+          <h3>Auto-Speichern</h3>
+          <label class="check-row">
+            <input id="auto-save" type="checkbox">
+            <span>Ganze Zahlen (Ringe/Treffer) speichern nach der letzten Ziffer – ohne Enter. Dezimalwerte (Punkte/Zeit) brauchen weiter Enter.</span>
+          </label>
         </div>
 
         <div id="tab-bloecke" class="tab-panel">
@@ -181,7 +189,7 @@
 
         <div id="tab-favoriten" class="tab-panel">
           <h3>Favoriten auswählen</h3>
-          <p class="hint">Die Reihenfolge dieser Liste ist im Modus S.M.A.R.T die Rangfolge der Vorschläge.</p>
+          <p class="hint">Die Reihenfolge dieser Liste ist im Modus S.P.E.C.I.A.L die Rangfolge der Vorschläge.</p>
           <input id="fav-filter" type="text" placeholder="Disziplin suchen…" autocomplete="off">
           <div id="fav-disz-liste" class="settings-list"></div>
 

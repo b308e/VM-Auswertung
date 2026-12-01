@@ -1,16 +1,14 @@
 /* =====================================================================
- * app.js – VM-Auswertung
+ * app.js – VM-Auswertung (Handy-only)
  * ---------------------------------------------------------------------
+ * Die App läuft ausschließlich im Handy-Layout.
  * Eingabemodi: STANDARD / SUPER FAST / S.M.A.R.T (im Menü wählbar)
- * Tab und Enter sind gleichwertig.
+ * Tab und Enter sind gleichwertig (auch die Enter-Taste der
+ * Handy-Tastatur: enterkeyhint next/go).
  *
- * Schützen-Status:
- *   grün  im System
- *   gelb  nicht im System (wird beim Speichern angelegt)
- *   rot   Doppelstart (hat in dieser Disziplin schon ein Ergebnis)
- *
- * Autovervollständigung: Wer in der gewählten Disziplin bereits
- * gestartet ist, erscheint nicht mehr in der Vorschlagsliste.
+ * Schützen-Status: grün = im System, gelb = nicht im System,
+ *                  rot = Doppelstart.
+ * Autovervollständigung blendet Doppelstarter aus.
  * ===================================================================== */
 'use strict';
 
@@ -26,6 +24,7 @@
   const nurZiffern = s => String(s || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
 
   const MODI = ['standard', 'superfast', 'smart'];
+  const MODUS_KURZ = { standard: 'STD', superfast: 'FAST', smart: 'SMART' };
 
   const state = {
     disziplinen: [], bloecke: [], schuetzen: [], ergebnisse: [],
@@ -41,7 +40,6 @@
     aktiveBloecke: state.bloecke.map(b => b.id),
     favoriten: [], schnellwahl: [], wertungOverride: {},
     eingabemodus: 'standard',
-    modus: matchMedia('(pointer: coarse)').matches ? 'touch' : 'pc',
     vereinsname: 'Vereinsmeisterschaft'
   });
 
@@ -70,7 +68,6 @@
   const schnellwahlListe = () => (state.settings.favoriten || []).map(findD).filter(Boolean);
   const bekannterName = wert => state.schuetzen.find(s => s.nameKey === key(wert)) || null;
 
-  /* Wer hat in dieser Disziplin schon ein Ergebnis? */
   function gestarteteIds(disziplinId) {
     if (!disziplinId) return new Set();
     return new Set(state.ergebnisse.filter(e => e.disziplinId === disziplinId).map(e => e.schuetzeId));
@@ -86,34 +83,27 @@
     await DB.setEinstellung(k, v);
   }
 
-  function applyMode(mode) {
-    document.body.classList.remove('pc-mode', 'touch-mode');
-    document.body.classList.add(mode + '-mode');
-    const lbl = $('modus-label'); if (lbl) lbl.textContent = mode.toUpperCase();
-    $('btn-pc')?.classList.toggle('active', mode === 'pc');
-    $('btn-touch')?.classList.toggle('active', mode === 'touch');
-    state.settings.modus = mode;
-    DB.setEinstellung('modus', mode);
-  }
-
   function renderHeader() {
     $('chip-schuetzen').textContent = state.schuetzen.length;
     $('chip-ergebnisse').textContent = state.ergebnisse.length;
     $('chip-disziplinen').textContent = activeDisziplinen().length;
     const bv = $('brand-verein');
     if (bv) bv.textContent = state.settings.vereinsname || 'Schützenverein';
+    const badge = $('modus-label');
+    if (badge) {
+      badge.textContent = MODUS_KURZ[modus()];
+      badge.title = 'Eingabemodus: ' + modus();
+    }
     const fehlend = state.quellen.filter(q => !q.ok);
     $('warn-banner').classList.toggle('hidden', fehlend.length === 0);
     $('warn-text').textContent = fehlend.length ? 'Quellen fehlen: ' + fehlend.map(q => q.file).join(', ') : '';
   }
 
-  /* ---------- Vorschlagsliste: Doppelstarter ausblenden ---------- */
   function renderNames() {
     const dl = $('schuetzen-datalist');
     const diszId = $('disziplin-id').value;
     const weg = gestarteteIds(diszId);
 
-    /* Beim Bearbeiten darf der eigene Name sichtbar bleiben */
     let eigenerId = null;
     if (state.editId) {
       const e = state.ergebnisse.find(x => x.id === state.editId);
@@ -255,7 +245,6 @@
   function fokusErgebnis() { const f = $('ergebnis-input'); f.focus(); f.select(); }
   function fokusNummer() { const f = $('disz-filter'); f.focus(); f.select(); }
 
-  /* ---------- Status: grün / gelb / rot ---------- */
   function checkValid() {
     const name = $('schuetze-input').value.trim();
     const wert = num($('ergebnis-input').value);
@@ -526,6 +515,7 @@
       if (!ev.target.checked) return;
       await saveSetting('eingabemodus', ev.target.value);
       toast('Eingabemodus: ' + texte.find(t => t.id === ev.target.value).name);
+      renderHeader();
       renderFavoriten();
       naechsterDurchgang();
     });
@@ -685,7 +675,6 @@
       await DB.importAll(data, { replace: true });
       state.settings = { ...defaults(), ...(await DB.getEinstellungen()) };
       await loadData();
-      applyMode(state.settings.modus || 'pc');
       renderAll();
       alert('Backup importiert.');
     } catch (e) { alert('Import fehlgeschlagen: ' + e.message); }
@@ -755,7 +744,6 @@
     toast('Keine Disziplin gefunden: ' + eingabe);
   }
 
-  /* Name: bekannt -> sofort weiter, kein zweites Enter nötig */
   function nameEingabe() {
     checkValid();
     const wert = $('schuetze-input').value.trim();
@@ -783,8 +771,6 @@
   }
 
   function setupEvents() {
-    $('btn-pc').onclick = () => applyMode('pc');
-    $('btn-touch').onclick = () => applyMode('touch');
     $('btn-einstellungen').onclick = () => openModal('modal-einstellungen');
     $('btn-auswertung').onclick = () => openModal('modal-auswertung');
     $('btn-export').onclick = () => openModal('modal-export');
@@ -890,7 +876,9 @@
         return;
       }
 
-      const istWeiter = (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey));
+      /* Enter auch als keyCode 13 (Handy-Tastaturen) */
+      const istEnter = e.key === 'Enter' || e.keyCode === 13;
+      const istWeiter = istEnter || (e.key === 'Tab' && !e.shiftKey);
       if (istWeiter) {
         if (id === 'disz-filter') { e.preventDefault(); nummerWeiter(); return; }
         if (id === 'schuetze-input') { e.preventDefault(); nameWeiter(); return; }
@@ -946,7 +934,6 @@
       }
 
       await loadData();
-      applyMode(state.settings.modus || 'pc');
       setupEvents();
       renderAll();
 

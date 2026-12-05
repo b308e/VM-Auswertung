@@ -407,5 +407,61 @@
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
   </script>
+    <!-- ================= VERSION & UPDATE ================= -->
+  <script>
+    /* Sichtbare Versionsanzeige + Update-Knopf.
+       VERSION bei jedem Release hochzählen. */
+    window.VM_VERSION = '1.1.2';
+
+    (() => {
+      const box = document.createElement('div');
+      box.id = 'vm-version';
+      box.style.cssText = 'position:fixed;left:8px;bottom:calc(var(--tab-hoehe,60px) + 8px);z-index:1300;'
+        + 'display:flex;gap:6px;align-items:center;font-size:11px;padding:4px 9px;border-radius:999px;'
+        + 'background:var(--flaeche,#14161a);color:var(--text-3,#6b7280);border:1px solid var(--linie,#262b33);opacity:.85';
+      box.innerHTML = '<span>v' + window.VM_VERSION + '</span>'
+        + '<button type="button" id="vm-update" style="border:1px solid currentColor;border-radius:999px;'
+        + 'padding:2px 8px;font-size:10.5px;color:inherit;background:none;cursor:pointer">Update</button>';
+      document.body.appendChild(box);
+
+      async function hartNeuLaden() {
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+          if (window.caches) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+        } catch (_) {}
+        location.reload(true);
+      }
+      document.getElementById('vm-update').onclick = hartNeuLaden;
+
+      /* Neuer Service Worker übernimmt -> einmal neu laden */
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', e => {
+          if (e.data?.typ === 'sw-aktiv') {
+            const b = document.getElementById('vm-update');
+            if (b) { b.textContent = 'Neu laden'; b.style.color = 'var(--gold,#e0a92e)'; }
+          }
+        });
+        navigator.serviceWorker.getRegistration().then(reg => {
+          if (!reg) return;
+          reg.update().catch(() => {});
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            nw?.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                const b = document.getElementById('vm-update');
+                if (b) { b.textContent = 'Neu laden'; b.style.color = 'var(--gold,#e0a92e)'; }
+              }
+            });
+          });
+        }).catch(() => {});
+      }
+    })();
+  </script>
 </body>
 </html>

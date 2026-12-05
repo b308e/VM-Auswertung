@@ -11,7 +11,6 @@
 </head>
 <body class="pc-mode theme-dark">
 
-  <!-- ================= BOOT ================= -->
   <div id="boot" class="boot">
     <div>
       <div class="boot-icon">◎</div>
@@ -20,13 +19,11 @@
     </div>
   </div>
 
-  <!-- ================= WARNBANNER ================= -->
   <div id="warn-banner" class="warn hidden">
     <span id="warn-text"></span>
     <button type="button" id="btn-warn-details">Details</button>
   </div>
 
-  <!-- ================= KOPFZEILE (kompakt, einzeilig) ================= -->
   <header>
     <div class="brand">
       <span>◎</span>
@@ -35,17 +32,13 @@
         <small id="brand-verein">Schützenverein</small>
       </div>
     </div>
-
-    <!-- Zähler direkt in der Kopfzeile (spart die separate Chips-Reihe) -->
     <div class="chips">
       <span><b id="chip-schuetzen">0</b> Schützen</span>
       <span><b id="chip-ergebnisse">0</b> Ergebnisse</span>
       <span><b id="chip-disziplinen">0</b> Disziplinen</span>
     </div>
-
     <nav>
       <button type="button" id="btn-theme" title="Ansicht wechseln (Dark / Light)">☀</button>
-      <!-- EIN Taster für PC / Touch / Handy: Text wechselt bei jedem Druck -->
       <button type="button" id="btn-ansicht" class="active" title="Ansicht durchschalten: PC → Touch → Handy">PC</button>
       <button type="button" id="btn-ergebnisse">Ergebnisse</button>
       <button type="button" id="btn-schuetzen">Schützen</button>
@@ -55,34 +48,26 @@
     </nav>
   </header>
 
-  <!-- ================= HAUPTBEREICH ================= -->
   <main class="layout">
-
-    <!-- LINKS: SCHNELLWAHL -->
     <aside class="left">
       <section>
         <h2>Favoriten · Schnellwahl</h2>
         <div id="favoriten-liste" class="quick-grid"></div>
       </section>
-
       <section>
         <h2>Disziplinen</h2>
         <input id="disz-filter" type="text" placeholder="Nummer oder Name, z. B. 253"
-               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-               enterkeyhint="next">
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
         <div id="disz-liste" class="disz-liste"></div>
       </section>
-
       <section>
         <h2>Letzte Einträge</h2>
         <ul id="letzte-liste" class="last-list"></ul>
       </section>
     </aside>
 
-    <!-- RECHTS: EINGABE + AKTIONEN -->
     <section class="right">
       <div id="edit-hinweis" class="edit hidden"></div>
-
       <div class="form-area">
         <label for="schuetze-input">Schütze <b>*</b></label>
         <div class="name-row">
@@ -112,6 +97,19 @@
           </select>
         </div>
 
+        <!-- S.M.A.R.T: Rückwärts-Vorschläge -->
+        <div id="reverse-block" class="reverse-block hidden">
+          <div class="reverse-head">
+            <span id="reverse-title">Vorschläge</span>
+            <small>Vorschlag – antippen bestätigt</small>
+          </div>
+          <div id="reverse-list" class="reverse-list"></div>
+          <div class="reverse-actions">
+            <button type="button" id="reverse-more" class="hidden">Weitere 5</button>
+            <button type="button" id="reverse-manual">Manuell eingeben</button>
+          </div>
+        </div>
+
         <div id="speed-helfer" class="speed hidden">
           <div>
             <label for="treffer-input">Treffer</label>
@@ -124,7 +122,6 @@
           <p id="speed-preview">Treffer und Zeit eingeben.</p>
         </div>
 
-        <!-- Info bleibt vorhanden, wird aber vom Workflow übersprungen -->
         <details id="info-block" class="info-block">
           <summary>Info <small>(optional)</small></summary>
           <input id="info-input" type="text" enterkeyhint="done"
@@ -132,6 +129,7 @@
                  placeholder="z. B. Streicher gewertet, Serie, Bemerkung">
         </details>
 
+        <!-- Hinweis der Handbremse wird hier von app.js eingesetzt -->
         <div id="pflicht-hinweis" class="required">Pflicht: Name + Disziplin + Ergebnis</div>
       </div>
 
@@ -146,16 +144,12 @@
     </section>
   </main>
 
-  <!-- ================= TOASTS ================= -->
   <div id="toast-container" class="toasts"></div>
 
-  <!-- ================= MODAL: EINSTELLUNGEN ================= -->
+  <!-- EINSTELLUNGEN -->
   <div id="modal-einstellungen" class="modal hidden">
     <div class="modal-box big">
-      <div class="modal-head">
-        <h2>Einstellungen</h2>
-        <button type="button" data-close>✕</button>
-      </div>
+      <div class="modal-head"><h2>Einstellungen</h2><button type="button" data-close>✕</button></div>
       <div class="modal-body">
         <div class="tabs">
           <button type="button" class="tab active" data-tab="tab-eingabe">Eingabe</button>
@@ -168,14 +162,29 @@
 
         <div id="tab-eingabe" class="tab-panel active">
           <h3>Eingabemodus</h3>
-          <p class="hint">Tab und Enter sind gleichwertig. Nummernsuche ohne Punkt: 253 findet 2.53. Ganze Zahlen speichern automatisch, sobald sie vollständig sind.</p>
+          <p class="hint">Tab und Enter sind gleichwertig. Nummernsuche ohne Punkt: 253 findet 2.53. Der Schalter unter der Auswahl ist die Handbremse.</p>
           <div id="eingabemodus-liste"></div>
 
           <h3>Auto-Speichern</h3>
           <label class="check-row">
             <input id="auto-save" type="checkbox">
-            <span>Ganze Zahlen (Ringe/Treffer) speichern nach der letzten Ziffer – ohne Enter. Dezimalwerte (Punkte/Zeit) brauchen weiter Enter.</span>
+            <span>Ganze Zahlen (Ringe/Treffer) speichern nach der letzten Ziffer – ohne Enter. Dezimalwerte brauchen Enter. Bei aktiver Handbremse wirkungslos.</span>
           </label>
+
+          <h3>Namensvorschläge</h3>
+          <label class="check-row">
+            <input id="filter-disziplin" type="checkbox">
+            <span>Nur Schützen vorschlagen, die diese Disziplin überhaupt schießen (sobald Profile oder Historie vorhanden).</span>
+          </label>
+
+          <h3>Profile für S.M.A.R.T</h3>
+          <p class="hint">Ringdurchschnitt je Schütze und Disziplin. Aus vorhandenen Ergebnissen berechnen oder per CSV importieren. <span id="profile-count"></span></p>
+          <div class="toolbar">
+            <button type="button" id="btn-profile-compute">Aus Ergebnissen berechnen</button>
+            <input id="profile-csv" type="file" accept=".csv,.txt">
+            <button type="button" id="btn-profile-import">CSV importieren</button>
+          </div>
+          <p class="hint">CSV je Zeile: Name;Nummer;Schnitt;Streuung;Anzahl;Jahr – nur Name, Nummer und Schnitt sind Pflicht.</p>
         </div>
 
         <div id="tab-bloecke" class="tab-panel">
@@ -189,10 +198,9 @@
 
         <div id="tab-favoriten" class="tab-panel">
           <h3>Favoriten auswählen</h3>
-          <p class="hint">Die Reihenfolge dieser Liste ist im Modus S.P.E.C.I.A.L die Rangfolge der Vorschläge.</p>
+          <p class="hint">Die Reihenfolge ist im Modus S.P.E.C.I.A.L die Rangfolge der Vorschläge.</p>
           <input id="fav-filter" type="text" placeholder="Disziplin suchen…" autocomplete="off">
           <div id="fav-disz-liste" class="settings-list"></div>
-
           <h3>Tastenbelegung</h3>
           <p class="hint">F1–F12 funktionieren immer. Ziffern und Buchstaben nur, wenn kein Eingabefeld aktiv ist.</p>
           <div id="tasten-belegung" class="key-grid"></div>
@@ -207,16 +215,13 @@
         <div id="tab-daten" class="tab-panel">
           <h3>Vereinsname / Titel</h3>
           <input id="verein-name" type="text" placeholder="z. B. Schützenverein Breitenstein 1960 e.V.">
-
           <h3>Musterdaten</h3>
           <p class="hint">20 Schützen und 47 Ergebnisse über 9 Disziplinen.</p>
           <label class="check-row"><input id="muster-ersetzen" type="checkbox"> vorhandene Ergebnisse ersetzen</label>
           <button type="button" id="btn-musterdaten">Musterdaten laden</button>
-
           <h3>Backup</h3>
           <input id="import-json-file" class="hidden" type="file" accept=".json">
           <button type="button" id="btn-import-json">JSON-Backup importieren</button>
-
           <h3>Zurücksetzen</h3>
           <button type="button" id="btn-reset-ergebnisse">Alle Ergebnisse löschen</button>
           <button type="button" id="btn-reset-alles" class="danger">Alles löschen</button>
@@ -230,13 +235,10 @@
     </div>
   </div>
 
-  <!-- ================= MODAL: AUSWERTUNG ================= -->
+  <!-- AUSWERTUNG -->
   <div id="modal-auswertung" class="modal hidden">
     <div class="modal-box big">
-      <div class="modal-head">
-        <h2>Auswertung</h2>
-        <button type="button" data-close>✕</button>
-      </div>
+      <div class="modal-head"><h2>Auswertung</h2><button type="button" data-close>✕</button></div>
       <div class="modal-body">
         <div class="toolbar">
           <select id="auswertung-scope">
@@ -244,22 +246,17 @@
             <option value="aktiv">Aktive Blöcke</option>
             <option value="favoriten">Favoriten</option>
           </select>
-          <select id="auswertung-select">
-            <option value="">Alle mit Ergebnissen</option>
-          </select>
+          <select id="auswertung-select"><option value="">Alle mit Ergebnissen</option></select>
         </div>
         <div id="auswertung-content"></div>
       </div>
     </div>
   </div>
 
-  <!-- ================= MODAL: EXPORT ================= -->
+  <!-- EXPORT -->
   <div id="modal-export" class="modal hidden">
     <div class="modal-box">
-      <div class="modal-head">
-        <h2>Nachweise &amp; Export</h2>
-        <button type="button" data-close>✕</button>
-      </div>
+      <div class="modal-head"><h2>Nachweise &amp; Export</h2><button type="button" data-close>✕</button></div>
       <div class="modal-body">
         <div class="toolbar">
           <select id="export-scope">
@@ -281,50 +278,34 @@
     </div>
   </div>
 
-  <!-- ================= MODAL: ERGEBNISSE ================= -->
+  <!-- ERGEBNISSE -->
   <div id="modal-ergebnisse" class="modal hidden">
     <div class="modal-box big">
-      <div class="modal-head">
-        <h2>Alle Ergebnisse</h2>
-        <button type="button" data-close>✕</button>
-      </div>
+      <div class="modal-head"><h2>Alle Ergebnisse</h2><button type="button" data-close>✕</button></div>
       <div class="modal-body">
         <div class="toolbar">
           <input id="erg-search" type="text" placeholder="Suchen (Name, Nummer, Info)…" autocomplete="off">
-          <select id="erg-filter-disziplin">
-            <option value="">Alle Disziplinen</option>
-          </select>
+          <select id="erg-filter-disziplin"><option value="">Alle Disziplinen</option></select>
           <span id="erg-count" class="hint"></span>
         </div>
         <table class="data-table">
-          <thead>
-            <tr>
-              <th>Schütze</th>
-              <th>Disziplin</th>
-              <th>Ergebnis</th>
-              <th>Info</th>
-              <th>Aktion</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Schütze</th><th>Disziplin</th><th>Ergebnis</th><th>Info</th><th>Aktion</th></tr></thead>
           <tbody id="erg-tbody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- ================= MODAL: SCHÜTZEN ================= -->
+  <!-- SCHÜTZEN -->
   <div id="modal-schuetzen" class="modal hidden">
     <div class="modal-box">
-      <div class="modal-head">
-        <h2>Schützen</h2>
-        <button type="button" data-close>✕</button>
-      </div>
+      <div class="modal-head"><h2>Schützen</h2><button type="button" data-close>✕</button></div>
       <div class="modal-body">
         <div class="toolbar">
           <input id="schuetzen-search" type="text" placeholder="Suchen…" autocomplete="off">
           <button type="button" id="btn-schuetze-neu">Neu</button>
         </div>
-        <p class="hint">CSV-Import: eine Namensspalte, eine Zeile pro Schütze. Kopfzeile „Name" wird übersprungen.</p>
+        <p class="hint">CSV-Import: eine Namensspalte, eine Zeile pro Schütze.</p>
         <div class="toolbar">
           <input id="csv-import" type="file" accept=".csv,.txt">
           <button type="button" id="btn-csv-import">CSV importieren</button>
@@ -334,7 +315,6 @@
     </div>
   </div>
 
-  <!-- ================= UNTERE NAVIGATION ================= -->
   <nav class="bottom-nav" id="bottom-nav">
     <button type="button" data-go="eingabe" class="active"><i>✎</i><span>Erfassen</span></button>
     <button type="button" data-go="modal-schuetzen"><i>👥</i><span>Schützen</span></button>
@@ -343,19 +323,16 @@
     <button type="button" data-go="modal-export"><i>🖨</i><span>Nachweise</span></button>
   </nav>
 
-  <!-- ================= SKRIPTE ================= -->
   <script src="disziplinen.js"></script>
   <script src="db.js"></script>
   <script src="musterdaten.js"></script>
   <script src="wertung-export.js"></script>
   <script src="app.js"></script>
 
-  <!-- Theme-Umschalter -->
   <script>
     (() => {
       const KEY = 'vm-theme';
       const btn = document.getElementById('btn-theme');
-
       function apply(theme, speichern) {
         document.body.classList.remove('theme-dark', 'theme-light');
         document.body.classList.add('theme-' + theme);
@@ -365,11 +342,9 @@
         }
         if (speichern) { try { localStorage.setItem(KEY, theme); } catch {} }
       }
-
       let start = 'dark';
       try { start = localStorage.getItem(KEY) || 'dark'; } catch {}
       apply(start === 'light' ? 'light' : 'dark', false);
-
       btn?.addEventListener('click', () => {
         const jetzt = document.body.classList.contains('theme-dark') ? 'dark' : 'light';
         apply(jetzt === 'dark' ? 'light' : 'dark', true);
@@ -377,39 +352,28 @@
     })();
   </script>
 
-  <!-- Schließen per Delegation -->
   <script>
     document.addEventListener('click', e => {
       const closeBtn = e.target.closest('[data-close]');
-      if (closeBtn) {
-        const m = closeBtn.closest('.modal');
-        if (m) m.classList.add('hidden');
-        return;
-      }
-      if (e.target.classList && e.target.classList.contains('modal')) {
-        e.target.classList.add('hidden');
-      }
+      if (closeBtn) { const m = closeBtn.closest('.modal'); if (m) m.classList.add('hidden'); return; }
+      if (e.target.classList && e.target.classList.contains('modal')) e.target.classList.add('hidden');
     });
   </script>
 
-  <!-- Untere Leiste bedient die Kopf-Buttons -->
   <script>
     (() => {
       const map = {
-        'modal-schuetzen':     'btn-schuetzen',
+        'modal-schuetzen': 'btn-schuetzen',
         'modal-einstellungen': 'btn-einstellungen',
-        'modal-auswertung':    'btn-auswertung',
-        'modal-export':        'btn-export'
+        'modal-auswertung': 'btn-auswertung',
+        'modal-export': 'btn-export'
       };
       const nav = document.getElementById('bottom-nav');
-
       function setActive() {
         const offen = [...document.querySelectorAll('.modal:not(.hidden)')].pop();
         const ziel = offen ? offen.id : 'eingabe';
-        nav.querySelectorAll('[data-go]').forEach(b =>
-          b.classList.toggle('active', b.dataset.go === ziel));
+        nav.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === ziel));
       }
-
       nav.addEventListener('click', e => {
         const b = e.target.closest('[data-go]');
         if (!b) return;
@@ -417,20 +381,15 @@
         if (ziel === 'eingabe') {
           document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
           document.getElementById('disz-filter')?.focus();
-        } else {
-          document.getElementById(map[ziel])?.click();
-        }
+        } else document.getElementById(map[ziel])?.click();
         setActive();
       });
-
       const obs = new MutationObserver(setActive);
-      document.querySelectorAll('.modal').forEach(m =>
-        obs.observe(m, { attributes: true, attributeFilter: ['class'] }));
+      document.querySelectorAll('.modal').forEach(m => obs.observe(m, { attributes: true, attributeFilter: ['class'] }));
       setActive();
     })();
   </script>
 
-  <!-- Vereinsname in der Kopfzeile spiegeln -->
   <script>
     (() => {
       const ziel = document.getElementById('brand-verein');
@@ -443,7 +402,6 @@
     })();
   </script>
 
-  <!-- Service Worker -->
   <script>
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').catch(() => {});

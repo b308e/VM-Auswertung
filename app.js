@@ -9,6 +9,8 @@
  *       übernommen – die Vorauswahl des Modus bleibt aber voll aktiv.
  * Aus = bisheriges Verhalten mit automatischen Sprüngen.
  * Für Standard ohne Wirkung, dort wird ohnehin alles bestätigt.
+ *
+ * Schützen-CSV: Vorname;Nachname, leere Zeilen und Extraspalten egal.
  * ===================================================================== */
 'use strict';
 
@@ -43,7 +45,6 @@
   const filterAktiv = () => state.settings.filterDisziplin !== false;
   const profileMap = () => state.settings.profile || {};
 
-  /* Handbremse: gilt für alle Modi außer Standard */
   const handbremseAn = () => state.settings.handbremse === true;
   const handbremseAktiv = () => handbremseAn() && modus() !== 'standard';
 
@@ -62,7 +63,7 @@
     box.appendChild(el); setTimeout(() => el.remove(), 4500);
   }
 
-  /* ---------- Optik für Schalter und Hinweis (nur diese Datei nötig) ---------- */
+  /* ---------- Optik für Schalter und Hinweis ---------- */
   function injectHandbremseStyles() {
     if (document.getElementById('hb-styles')) return;
     const s = document.createElement('style');
@@ -398,7 +399,6 @@ body.touch-mode .hb-input:checked + .hb-track .hb-knob{transform:translateX(26px
         if (!s) return;
         $('schuetze-input').value = s.name;
         checkValid();
-        /* Handbremse: nur einsetzen, gespeichert wird erst mit Tab/Enter */
         if (handbremseAktiv()) { fokusErgebnis(); toast('Name eingesetzt – Tab oder Enter speichert.'); }
         else speichern();
       });
@@ -839,12 +839,11 @@ body.touch-mode .hb-input:checked + .hb-track .hb-knob{transform:translateX(26px
   }
   function closeModal(id) { $(id)?.classList.add('hidden'); }
 
-    /* ---------- Schützen-CSV: Vorname;Nachname, leere Zeilen egal ---------- */
+  /* ---------- Schützen-CSV: Vorname;Nachname, leere Zeilen egal ---------- */
   function parseSchuetzenCsv(text) {
     const roh = String(text || '').replace(/^\uFEFF/, '');
     const zeilen = roh.split(/\r\n|\r|\n/);
 
-    /* Trennzeichen aus der ersten nichtleeren Zeile raten */
     const erste = zeilen.find(z => z.replace(/[;,\t ]/g, '').length > 0) || '';
     const anz = { ';': (erste.match(/;/g) || []).length,
                   ',': (erste.match(/,/g) || []).length,
@@ -853,7 +852,6 @@ body.touch-mode .hb-input:checked + .hb-track .hb-knob{transform:translateX(26px
     if (anz[','] > anz[delim]) delim = ',';
     if (anz['\t'] > anz[delim]) delim = '\t';
 
-    /* CSV-Zeile zerlegen, Anführungszeichen berücksichtigen */
     function felder(zeile) {
       const out = []; let cur = ''; let quote = false;
       for (let i = 0; i < zeile.length; i++) {
@@ -872,7 +870,6 @@ body.touch-mode .hb-input:checked + .hb-track .hb-knob{transform:translateX(26px
     const rows = zeilen.map(felder);
     const finde = (low, ...worte) => { for (const w of worte) { const i = low.indexOf(w); if (i >= 0) return i; } return -1; };
 
-    /* Kopfzeile nur in der ersten nichtleeren Zeile suchen */
     let headerIdx = -1, vorI = -1, nachI = -1, nameI = -1;
     for (let i = 0; i < Math.min(rows.length, 10); i++) {
       if (!rows[i].some(Boolean)) continue;
@@ -1176,7 +1173,6 @@ body.touch-mode .hb-input:checked + .hb-track .hb-knob{transform:translateX(26px
       }
       state.settings = { ...defaults(), ...saved };
       if (state.settings.eingabemodus === 'smart') state.settings.eingabemodus = 'special';
-      /* Alte Einzel-Optionen übernehmen, falls schon gesetzt */
       if (typeof state.settings.handbremse !== 'boolean') {
         state.settings.handbremse = ['confirm_superfast', 'confirm_special', 'confirm_reverse']
           .some(k => state.settings[k] === true);

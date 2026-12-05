@@ -12,7 +12,7 @@
  * ===================================================================== */
 'use strict';
 
-const CACHE_VERSION = 'vm-1.2.0';
+const CACHE_VERSION = 'vm-1.2.1';
 
 const GRUNDDATEIEN = [
   './',

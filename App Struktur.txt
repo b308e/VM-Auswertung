@@ -1,0 +1,18 @@
+VM/
+├── index.html
+├── style.css
+├── sw.js
+├── manifest.json          (unverändert)
+├── icon.svg               (unverändert)
+├── disziplinen.js         (unverändert, klassisch)
+├── db.js                  (unverändert, klassisch)
+├── musterdaten.js         (unverändert, klassisch)
+├── wertung-export.js      (unverändert, klassisch)
+├── dsb.js / bds-sp.js / bds-w.js / bds-sc.js   (unverändert)
+└── js/
+    ├── app.js
+    ├── workflow.js
+    ├── core/  util.js · bus.js · store.js
+    ├── domain/ profile.js
+    ├── ui/    view.js · render.js · reverse.js · form.js · modals.js · settings.js
+    └── io/    import-names.js · import-profiles.js · backup.js

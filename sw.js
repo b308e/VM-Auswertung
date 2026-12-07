@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_VERSION = 'vm-1.3.0';
+const CACHE_VERSION = 'vm-1.3.1';
 const GRUNDDATEIEN = [
   './','./index.html','./style.css','./manifest.json','./icon.svg',
   './disziplinen.js','./db.js','./musterdaten.js','./wertung-export.js',

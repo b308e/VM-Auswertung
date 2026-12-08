@@ -2,18 +2,18 @@ import { state, defaults, laden, setzen, modus, autoAnsicht } from './core/store
 import { $, toast } from './core/util.js';
 import { on, emit } from './core/bus.js';
 import { profileBerechnen } from './domain/profile.js';
-import { applyMode, ansichtWeiterschalten, applySymbolModus, injectHandbremseStyles, initSwipe } from './ui/view.js';
+import { applyMode, ansichtWeiterschalten, applySymbolModus, applyTheme, applyAkzent, injectHandbremseStyles, initSwipe } from './ui/view.js';
 import { initRender, renderBase, renderDiszListe } from './ui/render.js';
 import { initReverse, renderReverse } from './ui/reverse.js';
 import { selectDisziplin, weiterNachDisziplin, fokusName, fokusErgebnis, fokusNummer, checkValid, naechsterDurchgang, resetForm, editErgebnis } from './ui/form.js';
 import { initModals, openModal, awTab, renderAuswertung, renderErgebnisse, renderSchuetzen } from './ui/modals.js';
-import { renderSettings, renderEingabemodus, renderDiagnose, renderBlocks, renderFavSettings } from './ui/settings.js';
+import { renderSettings, renderEingabemodus, renderDiagnose, renderBlocks, renderFavSettings, settingsTab } from './ui/settings.js';
 import { csvImport } from './io/import-names.js';
 import { profileImport } from './io/import-profiles.js';
 import { jsonImport } from './io/backup.js';
 import { speichern, deleteErgebnis, nummerEingabe, nummerWeiter, nameEingabe, nameWeiter, ergebnisEingabe, ergebnisWeiter, zurueckErfassen } from './workflow.js';
 
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const modalOffen = () => !!document.querySelector('.modal:not(.hidden)');
 
 function renderAll(){
@@ -23,16 +23,34 @@ function renderAll(){
   if (!$('modal-einstellungen').classList.contains('hidden')) renderEingabemodus();
 }
 
+function alleAnwendungen(){
+  applyMode(state.settings.modus || autoAnsicht());
+  applySymbolModus();
+  applyTheme(state.settings.theme || 'dark');
+  applyAkzent(state.settings.akzent || 'standard');
+}
+
 function setupEvents(){
+  /* Reiter per Delegation – überlebt jeden Neuaufbau */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('#settings-tabs .tab');
+    if (t){ settingsTab(t.dataset.tab); return; }
+    const a = e.target.closest('.aw-tab');
+    if (a){ awTab(a.id === 'aw-tab-rang' ? 'rang' : 'liste'); }
+  });
+
   $('btn-ansicht').onclick = ansichtWeiterschalten;
   $('btn-erfassen').onclick = zurueckErfassen;
-  $('btn-einstellungen').onclick = () => { openModal('modal-einstellungen'); renderSettings(); };
-  $('btn-auswertung').onclick = () => openModal('modal-auswertung');
+  $('btn-einstellungen').onclick = () => { openModal('modal-einstellungen'); renderSettings(); settingsTab('tab-eingabe'); };
+  $('btn-auswertung').onclick = () => { openModal('modal-auswertung'); awTab('rang'); };
   $('btn-export').onclick = () => openModal('modal-export');
   $('btn-schuetzen').onclick = () => { openModal('modal-schuetzen'); renderSchuetzen(); };
-  $('btn-warn-details').onclick = () => { openModal('modal-einstellungen'); renderSettings(); };
-  $('aw-tab-rang').onclick = () => awTab('rang');
-  $('aw-tab-liste').onclick = () => awTab('liste');
+  $('btn-warn-details').onclick = () => { openModal('modal-einstellungen'); renderSettings(); settingsTab('tab-diagnose'); };
+
+  /* Zähler als Sprungziele */
+  $('chip-btn-schuetzen').onclick = () => { openModal('modal-schuetzen'); renderSchuetzen(); };
+  $('chip-btn-ergebnisse').onclick = () => { openModal('modal-auswertung'); awTab('liste'); };
+  $('chip-btn-disziplinen').onclick = () => { openModal('modal-einstellungen'); renderSettings(); settingsTab('tab-bloecke'); };
 
   $('disz-filter').addEventListener('input', nummerEingabe);
   $('schuetze-input').addEventListener('input', nameEingabe);
@@ -76,14 +94,14 @@ function setupEvents(){
   };
   $('btn-csv-import').onclick = csvImport;
   $('btn-import-json').onclick = () => $('import-json-file').click();
-  $('import-json-file').onchange = jsonImport;
+  $('import-json-file').onchange = async () => { await jsonImport(); alleAnwendungen(); };
 
   $('btn-musterdaten').onclick = async () => {
     const ersetzen = $('muster-ersetzen').checked;
     if (ersetzen && !confirm('Vorhandene Ergebnisse ersetzen?')) return;
     const r = await MUSTER.laden({ ersetzen, einstellungenModus:ersetzen ? 'ersetzen' : 'fehlend' });
     state.settings = { ...defaults(), ...(await DB.getEinstellungen()) };
-    await laden(); applySymbolModus(); emit('refresh'); renderSettings();
+    await laden(); alleAnwendungen(); emit('refresh'); renderSettings();
     alert(`Musterdaten geladen: ${r.ergebnisseNeu} Ergebnisse.`);
   };
   $('btn-reset-ergebnisse').onclick = async () => {
@@ -93,7 +111,7 @@ function setupEvents(){
   $('btn-reset-alles').onclick = async () => {
     if (!confirm('Alles löschen? Schützen, Ergebnisse und Einstellungen.')) return;
     await DB.resetAlles(); state.settings = defaults(); await laden();
-    applySymbolModus(); emit('refresh'); renderSettings();
+    alleAnwendungen(); emit('refresh'); renderSettings();
   };
   $('btn-diagnose-refresh').onclick = renderDiagnose;
 
@@ -172,11 +190,18 @@ async function boot(){
       state.settings.handbremse = ['confirm_superfast','confirm_special','confirm_reverse'].some(k => state.settings[k] === true);
     }
     if (!['auto','symbole','text'].includes(state.settings.symbolModus)) state.settings.symbolModus = 'auto';
+    if (!['dark','light'].includes(state.settings.theme)){
+      let ls = null; try { ls = localStorage.getItem('vm-theme'); } catch {}
+      state.settings.theme = ls === 'light' ? 'light' : 'dark';
+    }
+    if (!['standard','alternativ'].includes(state.settings.akzent)){
+      let ls = null; try { ls = localStorage.getItem('vm-akzent'); } catch {}
+      state.settings.akzent = ls === 'alternativ' ? 'alternativ' : 'standard';
+    }
     if (!Array.isArray(state.settings.aktiveBloecke)) state.settings.aktiveBloecke = state.katalog.bloecke.map(b => b.id);
 
     await laden();
-    applyMode(state.settings.modus || autoAnsicht());
-    applySymbolModus();
+    alleAnwendungen();
 
     initRender({ onPick:id => { selectDisziplin(id); weiterNachDisziplin(); }, onEdit:editErgebnis, onDel:deleteErgebnis });
     initReverse({ onPick:speichern, fokusErgebnis });
@@ -199,4 +224,4 @@ async function boot(){
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
-window.APP = { state, selectDisziplin, speichern, resetForm, modus, applyMode, naechsterDurchgang };
+window.APP = { state, selectDisziplin, speichern, resetForm, modus, applyMode, naechsterDurchgang, settingsTab };

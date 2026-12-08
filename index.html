@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="pc-mode theme-dark sym-auto">
+<body class="pc-mode theme-dark sym-auto akzent-standard">
 
   <div id="boot" class="boot"><div><div class="boot-icon">◎</div><h1>VM-Auswertung</h1><p id="boot-text">Starte…</p></div></div>
 
@@ -19,11 +19,19 @@
       <span class="brand-ring">◎</span>
       <div class="brand-text"><h1>VM-Auswertung</h1><small id="brand-verein">Schützenverein</small></div>
     </div>
+
     <div class="chips">
-      <span><b id="chip-schuetzen">0</b> Schützen</span>
-      <span><b id="chip-ergebnisse">0</b> Ergebnisse</span>
-      <span><b id="chip-disziplinen">0</b> Disziplinen</span>
+      <button type="button" class="chip" id="chip-btn-schuetzen" title="Schützenverzeichnis öffnen">
+        <b id="chip-schuetzen">0</b> Schützen <i aria-hidden="true">›</i>
+      </button>
+      <button type="button" class="chip" id="chip-btn-ergebnisse" title="Alle Einträge öffnen">
+        <b id="chip-ergebnisse">0</b> Ergebnisse <i aria-hidden="true">›</i>
+      </button>
+      <button type="button" class="chip" id="chip-btn-disziplinen" title="Aktive Blöcke wählen">
+        <b id="chip-disziplinen">0</b> Disziplinen <i aria-hidden="true">›</i>
+      </button>
     </div>
+
     <nav>
       <button type="button" id="btn-erfassen" class="ico-btn nur-ico" aria-label="Zur Erfassung" title="Zur Erfassung">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/><path d="M3 21h18"/></svg>
@@ -40,15 +48,11 @@
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14a2 2 0 0 1 2 2v5h-4"/><path d="M3 16V11a2 2 0 0 1 2-2"/><path d="M3 16h4"/><rect x="7" y="14" width="10" height="6"/></svg>
         <span class="nav-txt">Export</span>
       </button>
-      <button type="button" id="btn-einstellungen" class="ico-btn nur-ico" aria-label="Einstellungen" title="Einstellungen">
+      <button type="button" id="btn-einstellungen" class="ico-btn nur-ico" aria-label="Einstellungen" title="Einstellungen – auch Hell/Dunkel und Akzent">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/></svg>
       </button>
-      <button type="button" id="btn-ansicht" class="ansicht-btn active" title="Ansicht durchschalten">PC</button>
-      <button type="button" id="btn-theme" class="ico-btn nur-ico" aria-label="Hell oder Dunkel" title="Hell / Dunkel">
-        <svg class="nav-ico ico-sonne" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg>
-        <svg class="nav-ico ico-mond" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
-      </button>
-      <span class="version"><b id="vm-version">v1.3.0</b><button type="button" id="vm-update" title="Cache leeren, neu laden">↻</button></span>
+      <button type="button" id="btn-ansicht" class="ansicht-btn active" title="Ansicht durchschalten: PC → Touch → Handy">PC</button>
+      <span class="version"><b id="vm-version">v1.4.0</b><button type="button" id="vm-update" title="Cache leeren, neu laden">↻</button></span>
     </nav>
   </header>
 
@@ -111,7 +115,7 @@
     <div class="modal-box big">
       <div class="modal-head"><h2>Einstellungen</h2><button type="button" data-close aria-label="Schließen">✕</button></div>
       <div class="modal-body">
-        <div class="tabs">
+        <div class="tabs" id="settings-tabs">
           <button type="button" class="tab active" data-tab="tab-eingabe">Eingabe</button>
           <button type="button" class="tab" data-tab="tab-darstellung">Darstellung</button>
           <button type="button" class="tab" data-tab="tab-bloecke">Blöcke</button>
@@ -120,6 +124,7 @@
           <button type="button" class="tab" data-tab="tab-daten">Daten</button>
           <button type="button" class="tab" data-tab="tab-diagnose">Diagnose</button>
         </div>
+
         <div id="tab-eingabe" class="tab-panel active">
           <h3>Eingabemodus</h3>
           <p class="hint">Tab und Enter sind gleichwertig. Nummernsuche ohne Punkt: 253 findet 2.53. Der Schalter unter der Auswahl ist die Handbremse.</p>
@@ -133,18 +138,27 @@
           <div class="toolbar"><button type="button" id="btn-profile-compute">Aus Ergebnissen berechnen</button><input id="profile-csv" type="file" accept=".csv,.txt"><button type="button" id="btn-profile-import">Schnittwerte importieren</button></div>
           <p class="hint">CSV je Zeile: Name;Nummer;Schnitt;Streuung;Anzahl;Jahr. Namenslisten gehören nach Schützen.</p>
         </div>
+
         <div id="tab-darstellung" class="tab-panel">
+          <h3>Erscheinungsbild</h3>
+          <p class="hint">Gilt sofort und bleibt gespeichert.</p>
+          <div id="theme-modus"></div>
+          <h3>Akzent</h3>
+          <p class="hint">Farbe der Linien, Symbole und Hervorhebungen.</p>
+          <div id="akzent-modus"></div>
           <h3>Symbole und Text</h3>
           <p class="hint">Grundstellung „wie gewählt": Symbole nur in der Handy-Ansicht, Text auf PC und Touch.</p>
           <div id="symbol-modus"></div>
           <h3>Ansicht</h3>
           <p class="hint">Die Ansicht schaltest du oben in der Kopfzeile durch: PC → Touch → Handy. Sie wird gespeichert.</p>
         </div>
+
         <div id="tab-bloecke" class="tab-panel">
           <p class="hint">Nur aktivierte Blöcke erscheinen in der Auswahl.</p>
           <div class="toolbar"><button type="button" id="btn-alle-bloecke-an">Alle an</button><button type="button" id="btn-alle-bloecke-aus">Alle aus</button></div>
           <div id="block-liste"></div>
         </div>
+
         <div id="tab-favoriten" class="tab-panel">
           <h3>Favoriten auswählen</h3>
           <p class="hint">Die Reihenfolge ist im Modus S.P.E.C.I.A.L die Rangfolge der Vorschläge.</p>
@@ -154,11 +168,13 @@
           <p class="hint">F1–F12 funktionieren immer. Ziffern und Buchstaben nur, wenn kein Eingabefeld aktiv ist.</p>
           <div id="tasten-belegung" class="key-grid"></div>
         </div>
+
         <div id="tab-wertung" class="tab-panel">
           <h3>Wertungsrichtung</h3>
           <p class="hint">Standard: höchste Zahl gewinnt. Steel Challenge: niedrigste Zeit gewinnt.</p>
           <div id="wertung-liste" class="settings-list"></div>
         </div>
+
         <div id="tab-daten" class="tab-panel">
           <h3>Vereinsname / Titel</h3>
           <input id="verein-name" type="text" placeholder="z. B. Schützenverein Breitenstein 1960 e.V.">
@@ -173,6 +189,7 @@
           <button type="button" id="btn-reset-ergebnisse">Alle Ergebnisse löschen</button>
           <button type="button" id="btn-reset-alles" class="danger">Alles löschen</button>
         </div>
+
         <div id="tab-diagnose" class="tab-panel"><pre id="diagnose-box"></pre><button type="button" id="btn-diagnose-refresh">Aktualisieren</button></div>
       </div>
     </div>
@@ -240,28 +257,32 @@
 
   <script>
     (() => {
-      const KEY='vm-theme', btn=document.getElementById('btn-theme');
-      function apply(t,save){document.body.classList.remove('theme-dark','theme-light');document.body.classList.add('theme-'+t);
-        if(save){try{localStorage.setItem(KEY,t);}catch{}}}
-      let s='dark';try{s=localStorage.getItem(KEY)||'dark';}catch{}
-      apply(s==='light'?'light':'dark',false);
-      btn?.addEventListener('click',()=>{const j=document.body.classList.contains('theme-dark')?'dark':'light';apply(j==='dark'?'light':'dark',true);});
+      let t = 'dark', a = 'standard';
+      try { t = localStorage.getItem('vm-theme') || 'dark'; a = localStorage.getItem('vm-akzent') || 'standard'; } catch {}
+      document.body.classList.remove('theme-dark','theme-light');
+      document.body.classList.add('theme-' + (t === 'light' ? 'light' : 'dark'));
+      document.body.classList.remove('akzent-standard','akzent-alt');
+      document.body.classList.add(a === 'alternativ' ? 'akzent-alt' : 'akzent-standard');
     })();
   </script>
   <script>
-    document.addEventListener('click',e=>{
-      const c=e.target.closest('[data-close]');
-      if(c){c.closest('.modal')?.classList.add('hidden');return;}
-      if(e.target.classList?.contains('modal'))e.target.classList.add('hidden');
+    document.addEventListener('click', e => {
+      const c = e.target.closest('[data-close]');
+      if (c){ c.closest('.modal')?.classList.add('hidden'); return; }
+      if (e.target.classList?.contains('modal')) e.target.classList.add('hidden');
     });
   </script>
   <script>
-    (()=>{const z=document.getElementById('brand-verein'),f=document.getElementById('verein-name');if(!z||!f)return;
-      const s=()=>{z.textContent=f.value.trim()||'Schützenverein';};f.addEventListener('input',s);f.addEventListener('change',s);
-      setInterval(()=>{if(f.value&&z.textContent!==f.value)s();},1500);})();
+    (() => {
+      const z = document.getElementById('brand-verein'), f = document.getElementById('verein-name');
+      if (!z || !f) return;
+      const s = () => { z.textContent = f.value.trim() || 'Schützenverein'; };
+      f.addEventListener('input', s); f.addEventListener('change', s);
+      setInterval(() => { if (f.value && z.textContent !== f.value) s(); }, 1500);
+    })();
   </script>
   <script>
-    if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   </script>
 </body>
 </html>

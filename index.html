@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <meta name="theme-color" content="#08090b">
+  <meta name="description" content="VM-Auswertung – Erfassung und Auswertung von Vereinsmeisterschaften im Schießsport">
   <title>VM-Auswertung</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
@@ -36,23 +37,32 @@
       <button type="button" id="btn-erfassen" class="ico-btn nur-ico" aria-label="Zur Erfassung" title="Zur Erfassung">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/><path d="M3 21h18"/></svg>
       </button>
+
       <button type="button" id="btn-auswertung" class="ico-btn dual" aria-label="Auswertung" title="Auswertung – Ranglisten und Einträge">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><rect x="4" y="12" width="5" height="8"/><rect x="9.5" y="6" width="5" height="14"/><rect x="15" y="15" width="5" height="5"/></svg>
         <span class="nav-txt">Auswertung</span>
       </button>
+
       <button type="button" id="btn-schuetzen" class="ico-btn dual" aria-label="Schützen" title="Schützenverzeichnis">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3.1 2.5-5.2 5.5-5.2s5.5 2.1 5.5 5.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15 14.4c3 .2 5 2.2 5 4.6"/></svg>
         <span class="nav-txt">Schützen</span>
       </button>
+
       <button type="button" id="btn-export" class="ico-btn dual" aria-label="Nachweise" title="Nachweise und Export">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><path d="M5 9h14a2 2 0 0 1 2 2v5h-4"/><path d="M3 16V11a2 2 0 0 1 2-2"/><path d="M3 16h4"/><rect x="7" y="14" width="10" height="6"/></svg>
         <span class="nav-txt">Export</span>
       </button>
+
       <button type="button" id="btn-einstellungen" class="ico-btn nur-ico" aria-label="Einstellungen" title="Einstellungen – auch Hell/Dunkel und Akzent">
-        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/></svg>
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.801 1.871A10.2 10.2 0 0 1 13.199 1.871L13.552 4.197A7.956 7.956 0 0 1 16.42 5.385L18.315 3.99A10.2 10.2 0 0 1 20.01 5.685L18.615 7.58A7.956 7.956 0 0 1 19.803 10.448L22.129 10.801A10.2 10.2 0 0 1 22.129 13.199L19.803 13.552A7.956 7.956 0 0 1 18.615 16.42L20.01 18.315A10.2 10.2 0 0 1 18.315 20.01L16.42 18.615A7.956 7.956 0 0 1 13.552 19.803L13.199 22.129A10.2 10.2 0 0 1 10.801 22.129L10.448 19.803A7.956 7.956 0 0 1 7.58 18.615L5.685 20.01A10.2 10.2 0 0 1 3.99 18.315L5.385 16.42A7.956 7.956 0 0 1 4.197 13.552L1.871 13.199A10.2 10.2 0 0 1 1.871 10.801L4.197 10.448A7.956 7.956 0 0 1 5.385 7.58L3.99 5.685A10.2 10.2 0 0 1 5.685 3.99L7.58 5.385A7.956 7.956 0 0 1 10.448 4.197L10.801 1.871ZM6.288 12a5.712 5.712 0 1 0 11.424 0a5.712 5.712 0 1 0 -11.424 0Z" fill="none" fill-rule="evenodd"/></svg>
       </button>
+
       <button type="button" id="btn-ansicht" class="ansicht-btn active" title="Ansicht durchschalten: PC → Touch → Handy">PC</button>
-      <span class="version"><b id="vm-version">v1.4.0</b><button type="button" id="vm-update" title="Cache leeren, neu laden">↻</button></span>
+
+      <span class="version">
+        <b id="vm-version">v1.4.0</b>
+        <button type="button" id="vm-update" title="Service Worker und Cache leeren, neu laden">↻</button>
+      </span>
     </nav>
   </header>
 
@@ -76,28 +86,35 @@
           <button type="button" id="btn-schuetze-clear" title="Leeren">✕</button>
         </div>
         <div id="schuetze-status" class="status"></div>
+
         <input id="disziplin-id" type="hidden">
         <div id="disziplin-anzeige" class="discipline incomplete"><span>Disziplin</span><strong id="disziplin-text">– bitte wählen –</strong></div>
+
         <label for="ergebnis-input">Ergebnis <b>*</b></label>
         <div class="result-row">
           <input id="ergebnis-input" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="z. B. 542">
           <select id="einheit-select" disabled><option value="ringe">Ringe</option><option value="treffer">Treffer</option><option value="punkte">Punkte</option><option value="zeit">Sekunden</option></select>
         </div>
+
         <div id="reverse-block" class="reverse-block hidden">
           <div class="reverse-head"><span id="reverse-title">Vorschläge</span><small>Vorschlag – antippen bestätigt</small></div>
           <div id="reverse-list" class="reverse-list"></div>
           <div class="reverse-actions"><button type="button" id="reverse-more" class="hidden">Weitere 5</button><button type="button" id="reverse-manual">Manuell eingeben</button></div>
         </div>
+
         <div id="speed-helfer" class="speed hidden">
           <div><label for="treffer-input">Treffer</label><input id="treffer-input" type="number" step="1" min="0" inputmode="numeric" placeholder="z. B. 15"></div>
           <div><label for="zeit-input">Zeit (s)</label><input id="zeit-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="z. B. 9,84"></div>
           <p id="speed-preview">Treffer und Zeit eingeben.</p>
         </div>
+
         <details id="info-block" class="info-block"><summary>Info <small>(optional)</small></summary>
           <input id="info-input" type="text" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="z. B. Streicher gewertet, Serie, Bemerkung">
         </details>
+
         <div id="pflicht-hinweis" class="required">Pflicht: Name + Disziplin + Ergebnis</div>
       </div>
+
       <div class="actions">
         <button type="button" id="btn-speichern" class="save" disabled>Speichern <kbd>Enter</kbd></button>
         <div><button type="button" id="btn-reset">Reset</button><button type="button" id="btn-neuer-schuetze">Neuer Schütze</button><button type="button" id="btn-letzter-loeschen">Letzter löschen</button></div>
@@ -132,7 +149,7 @@
           <h3>Auto-Speichern</h3>
           <label class="check-row"><input id="auto-save" type="checkbox"><span>Ganze Zahlen speichern nach der letzten Ziffer – ohne Enter. Dezimalwerte brauchen Enter. Bei aktiver Handbremse wirkungslos.</span></label>
           <h3>Namensvorschläge</h3>
-          <label class="check-row"><input id="filter-disziplin" type="checkbox"><span>Nur Schützen vorschlagen, die diese Disziplin überhaupt schießen (sobald Profile oder Historie vorhanden).</span></label>
+          <label class="check-row"><input id="filter-disziplin" type="checkbox"><span>Nur passende Schützen zeigen</span></label>
           <h3>Profile für S.M.A.R.T</h3>
           <p class="hint">Ringdurchschnitt je Schütze und Disziplin. <span id="profile-count"></span></p>
           <div class="toolbar"><button type="button" id="btn-profile-compute">Aus Ergebnissen berechnen</button><input id="profile-csv" type="file" accept=".csv,.txt"><button type="button" id="btn-profile-import">Schnittwerte importieren</button></div>
